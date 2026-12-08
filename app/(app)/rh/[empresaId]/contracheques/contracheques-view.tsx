@@ -137,6 +137,7 @@ export function ContrachequesView({
   linhas,
   limiteAtingido = null,
   naFilaEmail = 0,
+  usoEmail = null,
 }: {
   empresaId: string;
   competencias: { chave: string; total: number }[];
@@ -146,6 +147,8 @@ export function ContrachequesView({
   limiteAtingido?: { mostrados: number; total: number } | null;
   /** Contracheques (de qualquer competência do escopo) esperando o e-mail na fila do teto diário. */
   naFilaEmail?: number;
+  /** E-mails já gastos hoje no sistema inteiro (O.S. 08/12/2026, item 7). */
+  usoEmail?: { enviados: number; limite: number; restantes: number; porOrigem: { rotulo: string; total: number }[] } | null;
 }) {
   const router = useRouter();
   const busca = useSearchParams();
@@ -501,6 +504,38 @@ export function ContrachequesView({
               </Button>
             </div>
           </div>
+
+          {/* Saldo de e-mails do dia (O.S. 08/12/2026, item 7). O teto é do
+              sistema inteiro — todas as marcas e logins, e todo tipo de
+              e-mail —, então contar só os contracheques da tela engana. */}
+          {usoEmail && (
+            <div
+              className={`flex items-start gap-2 rounded-md border px-3 py-2 text-sm ${
+                usoEmail.restantes === 0
+                  ? "border-red-200 bg-red-50 text-red-900"
+                  : usoEmail.restantes < 20
+                    ? "border-amber-200 bg-amber-50 text-amber-900"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-800"
+              }`}
+            >
+              <Mail className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                <b>
+                  E-mails hoje: {usoEmail.enviados} de {usoEmail.limite} — sobram {usoEmail.restantes}.
+                </b>{" "}
+                Conta todos os e-mails do sistema, de todas as marcas e logins
+                {usoEmail.porOrigem.length > 0 &&
+                  ` (${usoEmail.porOrigem
+                    .slice(0, 4)
+                    .map((o) => `${o.rotulo}: ${o.total}`)
+                    .join(" · ")})`}
+                .{" "}
+                {usoEmail.restantes === 0
+                  ? "Hoje não sai mais e-mail: envie amanhã cedo, para o colaborador não ser avisado no Telegram de um e-mail que não chegou."
+                  : "Antes de enviar, confira se a quantidade cabe no saldo."}
+              </span>
+            </div>
+          )}
 
           {/* Fila do teto diário de e-mail (OS 11/11/2026, item 1) */}
           {naFilaEmail > 0 && (

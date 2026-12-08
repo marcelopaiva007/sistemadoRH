@@ -9,6 +9,7 @@ import {
   tipoFolhaDaChave,
 } from "@/lib/contracheques/situacao";
 import { contarFilaEmailContracheque } from "@/lib/contracheques/fila-email";
+import { usoDeEmailHoje } from "@/lib/email";
 import { ContrachequesView, type LinhaContracheque } from "./contracheques-view";
 
 // Envio de contracheques (v1.180.0). A pergunta que esta tela responde: "quem
@@ -193,11 +194,14 @@ export default async function ContrachequesPage({
   // Fila do teto diário (OS 11/11/2026, item 1): conta o ESCOPO inteiro, não só
   // a competência aberta — quem está na fila de outubro também importa.
   const naFilaEmail = await contarFilaEmailContracheque(escopo);
+  // Saldo do teto diário de e-mail, global (O.S. 08/12/2026, item 7).
+  const usoEmail = await usoDeEmailHoje();
 
   return (
     <ContrachequesView
       empresaId={empresaId}
       naFilaEmail={naFilaEmail}
+      usoEmail={usoEmail}
       competencias={competencias}
       competencia={escolhida ? chaveDaCompetencia(escolhida) : null}
       linhas={linhas}

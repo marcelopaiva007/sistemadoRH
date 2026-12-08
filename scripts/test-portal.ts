@@ -53,8 +53,17 @@ async function main() {
     console.log("3. Uso único");
     const entrada = await consumirLinkDeAcesso(token);
     ok(entrada.ok, "o link abre a sessão na primeira vez");
+    // O.S. 08/12/2026, item 5: reabrir o MESMO link logo depois da entrada
+    // (o navegador do Telegram carrega duas vezes) entra de novo...
+    const reaberta = await consumirLinkDeAcesso(token);
+    ok(reaberta.ok && reaberta.reabertura === true, "reabrir logo após a entrada abre sessão (tolerância)");
+    // ...mas passada a tolerância, o link está gasto.
+    await prisma.portalAcesso.update({
+      where: { tokenHash: hash(token) },
+      data: { usadoEm: new Date(Date.now() - 3 * 60 * 1000) },
+    });
     const repetida = await consumirLinkDeAcesso(token);
-    ok(!repetida.ok && repetida.motivo === "usado", "o mesmo link não abre uma segunda vez");
+    ok(!repetida.ok && repetida.motivo === "usado", "passada a tolerância, o mesmo link não abre de novo");
 
     console.log("4. Token inválido e expirado");
     const inexistente = await consumirLinkDeAcesso("token-que-nunca-existiu");
@@ -87,7 +96,7 @@ async function main() {
       const maisNovo = await criarLinkDeAcesso(colaborador.id);
       ok(maisNovo.ok, "gera mais um link");
       const anterior = await consumirLinkDeAcesso(tokenDaUrl(antigo.url));
-      ok(!anterior.ok, "pedir um link novo invalida o anterior");
+      ok(!anterior.ok, "pedir um link novo invalida o anterior (a tolerância não vale para link invalidado)");
     }
 
     console.log("6. Confirmação de CPF");

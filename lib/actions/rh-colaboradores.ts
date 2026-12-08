@@ -20,6 +20,14 @@ import { gravarRetratoDesligamento } from "@/lib/retrato-desligamento";
 import type { ActionResult } from "@/lib/constants";
 import { MSG_PROVA_DE_RECEBIMENTO, recibosConfirmadosTravando } from "@/lib/contracheques/protecao";
 import { validarEmailColaboradorLivre } from "@/lib/colaborador-email";
+import {
+  ehOTelefoneDaFicha,
+  erroChatIdDoTelegram,
+  gerarCodigoVinculo,
+  MSG_CHAT_ID_PARECE_TELEFONE,
+  urlDeVinculo,
+  DIAS_VALIDADE_LINK_VINCULO,
+} from "@/lib/telegram-vinculo-link";
 
 const colaboradorSchema = z.object({
   nome: z.string().trim().min(2, "Informe o nome do colaborador"),
@@ -117,6 +125,22 @@ async function validarTelegramChatIdLivre(
   telegramChatId: string,
   idExcluido?: string,
 ): Promise<string | null> {
+  // Formato (O.S. 08/12/2026, item 4): telefone colado aqui nunca funciona —
+  // o Chat ID não se descobre pelo número. Valor que já estava gravado passa
+  // sem checagem de formato, para um cadastro antigo não travar o salvar de
+  // outros campos do mesmo formulário.
+  const ficha = idExcluido
+    ? await prisma.colaborador.findUnique({
+        where: { id: idExcluido },
+        select: { telegramChatId: true, telefone: true },
+      })
+    : null;
+  if (ficha?.telegramChatId !== telegramChatId) {
+    const erroFormato = erroChatIdDoTelegram(telegramChatId);
+    if (erroFormato) return erroFormato;
+    if (ehOTelefoneDaFicha(telegramChatId, ficha?.telefone)) return MSG_CHAT_ID_PARECE_TELEFONE;
+  }
+
   const dono = await prisma.colaborador.findFirst({
     where: { empresaId, telegramChatId, ...(idExcluido ? { NOT: { id: idExcluido } } : {}) },
     select: { nome: true },
@@ -718,4 +742,50 @@ export async function desvincularTelegram(
   revalidatePath(`/rh/${empresaId}/colaboradores/${colaboradorId}`);
   revalidatePath(`/rh/${empresaId}/colaboradores`);
   return { ok: true };
+}
+
+/**
+ * Link de vínculo do Telegram (O.S. 08/12/2026, item 4).
+ *
+ * O RH copia na ficha e manda por WhatsApp; a pessoa toca no link, toca em
+ * "Iniciar" e o bot vincula o Telegram dela a ESTA ficha — sem compartilhar
+ * contato nem digitar CPF. Não é possível pular o toque: o Telegram não deixa
+ * bot nenhum iniciar conversa (ver lib/telegram-vinculo-link.ts).
+ *
+ * Só para ficha ativa e sem Telegram: ficha vinculada não troca de dono por
+ * link (o webhook recusa de qualquer jeito), e gerar o link ali só confundiria.
+ */
+export async function gerarLinkVinculoTelegram(
+  empresaId: string,
+  colaboradorId: string,
+): Promise<{ ok: true; url: string; dias: number } | { ok: false; error: string }> {
+  await requireEmpresaAccess(empresaId);
+
+  const colaborador = await prisma.colaborador.findFirst({
+    where: { id: colaboradorId, empresaId },
+    select: { id: true, nome: true, ativo: true, telegramChatId: true },
+  });
+  if (!colaborador) return { ok: false, error: "Colaborador não encontrado." };
+  if (!colaborador.ativo) return { ok: false, error: "Ficha inativa — reative antes de vincular o Telegram." };
+  if (colaborador.telegramChatId) {
+    return { ok: false, error: "Esta ficha já tem Telegram vinculado. Para trocar, desvincule primeiro." };
+  }
+
+  let url: string;
+  try {
+    url = urlDeVinculo(gerarCodigoVinculo(colaborador.id));
+  } catch (e) {
+    console.error("gerarLinkVinculoTelegram:", e);
+    return { ok: false, error: "Não foi possível gerar o link agora. Procure o suporte do sistema." };
+  }
+
+  await registrarAuditoria({
+    empresaId,
+    acao: "CRIAR",
+    entidade: "Colaborador",
+    entidadeId: colaborador.id,
+    resumo: `Link de vínculo do Telegram gerado para ${colaborador.nome} (vale ${DIAS_VALIDADE_LINK_VINCULO} dias).`,
+  });
+
+  return { ok: true, url, dias: DIAS_VALIDADE_LINK_VINCULO };
 }

@@ -3,9 +3,21 @@
 //
 // É uma rota (e não uma página) de propósito — precisa gravar o cookie e
 // redirecionar, e o token some da barra de endereço logo em seguida.
+//
+// LINK ABERTO DUAS VEZES (O.S. 08/12/2026, item 5). Em 07/12/2026 a auditoria
+// mostrou o João Marcelo com três links novos, cada um registrado como "Entrou
+// no portal" — e ele vendo "esse link já foi usado" nos três. O navegador do
+// Telegram carregava o endereço duas vezes: a primeira abertura gastava o
+// token e criava a sessão; a segunda, a que ele via, achava o token gasto e
+// APAGAVA o cookie da sessão recém-criada. Agora, sem mudar nada para quem
+// abre uma vez só (continua um toque):
+//   - a mesma abertura repetida até 2 minutos depois entra de novo
+//     (lib/portal-auth.ts, SEGUNDOS_TOLERANCIA_REABERTURA);
+//   - link recusado com sessão válida neste aparelho vai direto ao portal;
+//   - link recusado nunca apaga a sessão.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { consumirLinkDeAcesso, definirCookieDeSessao, COOKIE_SESSAO } from "@/lib/portal-auth";
+import { consumirLinkDeAcesso, definirCookieDeSessao, lerSessaoPortal } from "@/lib/portal-auth";
 import { registrarAuditoria } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -13,10 +25,8 @@ export const runtime = "nodejs";
 // Quem abre o link não é sempre a pessoa. Mensageiros e redes sociais buscam a
 // URL para montar o card de preview, e navegadores às vezes pré-carregam — cada
 // um desses acessos queimava o token de uso único antes de o colaborador tocar
-// na tela. Era o que fazia todo mundo ver "esse link já foi usado".
-//
-// Estes acessos recebem 204 e não consomem nada. Um humano nunca chega aqui
-// com essas marcas: navegador de verdade manda `sec-fetch-mode: navigate`.
+// na tela. Estes acessos recebem 204 e não consomem nada. Um humano nunca chega
+// aqui com essas marcas: navegador de verdade manda `sec-fetch-mode: navigate`.
 function ehAcessoAutomatico(req: NextRequest): boolean {
   const ua = (req.headers.get("user-agent") ?? "").toLowerCase();
   const robos = [
@@ -40,6 +50,21 @@ function ehAcessoAutomatico(req: NextRequest): boolean {
   return proposito.includes("prefetch") || proposito.includes("preview") || proposito.includes("prerender");
 }
 
+/**
+ * Link que não serve mais. Se ESTE navegador já tem sessão válida (o caso do
+ * link aberto duas vezes, ou de reabrir uma mensagem antiga), segue direto
+ * para o portal — a pessoa já está dentro. Sem sessão, a página que explica o
+ * motivo. A sessão nunca é apagada aqui: link velho não derruba quem entrou.
+ */
+async function destinoDoLinkRecusado(req: NextRequest, motivo: string): Promise<NextResponse> {
+  if (await lerSessaoPortal()) {
+    return NextResponse.redirect(new URL("/portal", req.nextUrl.origin));
+  }
+  const destino = new URL("/portal/entrada-invalida", req.nextUrl.origin);
+  destino.searchParams.set("motivo", motivo);
+  return NextResponse.redirect(destino);
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ token: string }> },
@@ -53,16 +78,7 @@ export async function GET(
   }
 
   const resultado = await consumirLinkDeAcesso(token);
-
-  if (!resultado.ok) {
-    const destino = new URL("/portal/entrada-invalida", req.nextUrl.origin);
-    destino.searchParams.set("motivo", resultado.motivo);
-    // Uma entrada recusada não pode conviver com uma sessão antiga aberta no
-    // mesmo navegador.
-    const resposta = NextResponse.redirect(destino);
-    resposta.cookies.delete(COOKIE_SESSAO);
-    return resposta;
-  }
+  if (!resultado.ok) return destinoDoLinkRecusado(req, resultado.motivo);
 
   await definirCookieDeSessao(resultado.sessaoToken, resultado.expiraEm);
 
@@ -75,7 +91,9 @@ export async function GET(
     acao: "CRIAR",
     entidade: "PortalSessao",
     entidadeId: resultado.colaboradorId,
-    resumo: "Entrou no portal pelo link do Telegram.",
+    resumo: resultado.reabertura
+      ? "Entrou no portal reabrindo o mesmo link do Telegram (até 2 min após a entrada)."
+      : "Entrou no portal pelo link do Telegram.",
     ator: {
       id: resultado.colaboradorId,
       nome: colaborador?.nome ?? "Colaborador",

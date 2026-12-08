@@ -369,6 +369,44 @@ export function normalizarEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export type UsoEmailHoje = {
+  enviados: number;
+  limite: number;
+  restantes: number;
+  /** De onde saíram os e-mails do dia, maior primeiro. */
+  porOrigem: { rotulo: string; total: number }[];
+};
+
+/**
+ * O teto do dia à vista (O.S. 08/12/2026, item 7). O teto é GLOBAL — todas as
+ * marcas, todos os logins, todo tipo de e-mail (contracheque, comprovante de
+ * assinatura, lembrete, convite). Em 08/12/2026 o RH contava só os
+ * contracheques enviados e achava que sobravam 36; o sistema já tinha
+ * gastado os 85 com comprovantes e lembretes. A tela de Contracheques mostra
+ * este número antes do envio, com a mesma conta de `orcamentoRestanteHoje`.
+ */
+export async function usoDeEmailHoje(): Promise<UsoEmailHoje> {
+  const desde = inicioDoDiaSaoPaulo();
+  const grupos = await prisma.emailEnviado.groupBy({
+    by: ["origem"],
+    where: { ok: true, enviadoEm: { gte: desde } },
+    _count: { _all: true },
+  });
+  const enviados = grupos.reduce((soma, g) => soma + g._count._all, 0);
+  const porOrigem = grupos
+    .map((g) => ({
+      rotulo: ROTULO_ORIGEM_EMAIL[(g.origem ?? "OUTRO") as OrigemEmail] ?? "Outro",
+      total: g._count._all,
+    }))
+    .sort((a, b) => b.total - a.total);
+  return {
+    enviados,
+    limite: LIMITE_DIARIO_ENVIOS,
+    restantes: Math.max(0, LIMITE_DIARIO_ENVIOS - enviados),
+    porOrigem,
+  };
+}
+
 // Quantos e-mails ainda cabem hoje. Conta o que REALMENTE saiu (ok = true) —
 // uma falha de conexão não consumiu cota do provedor e não deve descontar.
 export async function orcamentoRestanteHoje(): Promise<number> {

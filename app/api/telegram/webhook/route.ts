@@ -25,6 +25,7 @@ import { CALLBACK_ABRIR_PORTAL } from "@/lib/contracheques/situacao";
 import { parseCallbackCienciaContracheque, tratarCallbackCienciaContracheque } from "@/lib/contracheques/telegram-ciencia";
 import { criarLinkDeAcesso, MINUTOS_VALIDADE_LINK } from "@/lib/portal-auth";
 import { sufixoTelefone } from "@/lib/telefone";
+import { conferirCodigoVinculo } from "@/lib/telegram-vinculo-link";
 import { tratarCallbackInformativo } from "@/lib/informativos";
 import {
   tratarCallbackDelegacoes,
@@ -87,6 +88,14 @@ const MSG_CPF_NAO_ENCONTRADO =
 const MSG_DATA_NAO_CONFERE =
   "A data de nascimento não confere com o cadastro. 🔒\n\n" +
   "Confira o dia/mês/ano e tente de novo. Se persistir, procure o RH.";
+const MSG_LINK_VINCULO_EXPIRADO =
+  "Esse link de vínculo expirou. ⏳\n\n" +
+  "Peça um novo ao RH — ou toque no botão \"📱 Compartilhar meu número\" abaixo.";
+const MSG_LINK_VINCULO_INVALIDO =
+  "Não reconheci esse link de vínculo. 🤔\n\n" +
+  "Peça um novo ao RH — ou toque no botão \"📱 Compartilhar meu número\" abaixo.";
+const MSG_LINK_VINCULO_FICHA_INATIVA =
+  "Esse link é de um cadastro que não está mais ativo. Procure o RH. 🙏";
 const MSG_SEM_NASCIMENTO =
   "Achei seu cadastro, mas ele ainda não tem a data de nascimento para eu " +
   "confirmar que é você. Procure o RH para completar a ficha e liberar o acesso.";
@@ -263,15 +272,66 @@ async function migrarVinculoParaFichaAtiva(
   return { id: destino.id, nome: destino.nome };
 }
 
+/**
+ * Quem já está vinculado a este chat (ficha ativa), seguindo a pessoa na
+ * transferência de CNPJ. `null` = chat sem vínculo.
+ */
+async function vinculadoAoChat(chatId: string): Promise<{ id: string; nome: string } | null> {
+  return (
+    (await prisma.colaborador.findFirst({
+      where: { telegramChatId: chatId, ativo: true },
+      select: { id: true, nome: true },
+    })) ?? (await migrarVinculoParaFichaAtiva(chatId))
+  );
+}
+
+/**
+ * Resposta para quem JÁ está vinculado e manda /start ou algo que o bot não
+ * entende (O.S. 08/12/2026, item 2). Antes recebia de novo a instrução de
+ * vínculo com o botão de contato — e achava que tinha perdido o vínculo,
+ * refazendo o caminho todo.
+ */
+async function responderJaVinculado(chatId: string, nome: string): Promise<void> {
+  await sendTelegramMessage(
+    chatId,
+    `Você já está vinculado, ${nome.split(" ")[0]}! ✅\n\n` +
+      "Para abrir o portal, mande /portal.",
+    REMOVER_TECLADO,
+  );
+}
+
+/**
+ * /start <código> — o link de vínculo que o RH gerou na ficha (O.S.
+ * 08/12/2026, item 4). O código diz QUAL ficha; quem toca prova que tem este
+ * Telegram. As guardas de `vincular` continuam valendo: ficha que já tem
+ * outro Telegram não troca de dono, e chat que é de outra pessoa não é tomado.
+ */
+async function vincularPeloLink(chatId: string, codigo: string): Promise<void> {
+  const conferido = conferirCodigoVinculo(codigo);
+  if (!conferido.ok) {
+    await sendTelegramMessage(
+      chatId,
+      conferido.motivo === "expirado" ? MSG_LINK_VINCULO_EXPIRADO : MSG_LINK_VINCULO_INVALIDO,
+      TECLADO_CONTATO,
+    );
+    return;
+  }
+  const colaborador = await prisma.colaborador.findUnique({
+    where: { id: conferido.colaboradorId },
+    select: { id: true, nome: true, cpf: true, telegramChatId: true, ativo: true },
+  });
+  if (!colaborador || !colaborador.ativo) {
+    await sendTelegramMessage(chatId, MSG_LINK_VINCULO_FICHA_INATIVA, REMOVER_TECLADO);
+    return;
+  }
+  await vincular(chatId, colaborador);
+}
+
 // Manda o link do portal para o chat que pediu — e só para ele. Nunca revela se
 // o chat está vinculado a alguém: quem não tem vínculo recebe a instrução de
 // fazer o /start, sem confirmar ou negar cadastro.
 async function enviarLinkDoPortal(chatId: string): Promise<void> {
-  const colaborador =
-    (await prisma.colaborador.findFirst({
-      where: { telegramChatId: chatId, ativo: true },
-      select: { id: true, nome: true },
-    })) ?? (await migrarVinculoParaFichaAtiva(chatId));
+  const colaborador = await vinculadoAoChat(chatId);
   if (!colaborador) {
     await sendTelegramMessage(chatId, MSG_PORTAL_SEM_VINCULO, TECLADO_CONTATO);
     return;
@@ -446,6 +506,19 @@ export async function POST(req: NextRequest) {
 
     // 3) /start -> boas-vindas com o botão de contato.
     if (texto.startsWith("/start")) {
+      // 3a) /start <código>: veio do link de vínculo gerado na ficha.
+      // "/start@ContatoLm_bot" (menção do bot) não é código.
+      const codigo = texto.slice("/start".length).replace(/^@\S+/, "").trim();
+      if (codigo) {
+        await vincularPeloLink(chatId, codigo);
+        return NextResponse.json({ ok: true });
+      }
+      // 3b) Já vinculado: não repete a instrução de vínculo.
+      const jaVinculado = await vinculadoAoChat(chatId);
+      if (jaVinculado) {
+        await responderJaVinculado(chatId, jaVinculado.nome);
+        return NextResponse.json({ ok: true });
+      }
       await sendTelegramMessage(chatId, MSG_BOAS_VINDAS, TECLADO_CONTATO);
       return NextResponse.json({ ok: true });
     }
@@ -480,7 +553,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    // 5) Qualquer outra coisa -> instruções.
+    // 5) Qualquer outra coisa -> instruções. Para quem já está vinculado, só
+    // o lembrete do /portal (O.S. 08/12/2026, item 2).
+    const jaVinculado = await vinculadoAoChat(chatId);
+    if (jaVinculado) {
+      await responderJaVinculado(chatId, jaVinculado.nome);
+      return NextResponse.json({ ok: true });
+    }
     await sendTelegramMessage(chatId, MSG_BOAS_VINDAS, TECLADO_CONTATO);
   } catch (e) {
     // Nunca propaga erro como 5xx (o Telegram ficaria reenviando o update);

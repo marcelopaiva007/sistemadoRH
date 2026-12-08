@@ -1182,9 +1182,10 @@ function ColaboradorForm({
           placeholder="Ex: 123456789"
         />
         <p className="text-xs text-muted-foreground">
-          Necessário para enviar o convite da pesquisa pelo Telegram. Preenchido
-          automaticamente quando o colaborador dá /start no bot e compartilha o número —
-          só edite aqui em caso de exceção.
+          Preenchido automaticamente quando o colaborador vincula o Telegram no bot. Não é o
+          número de telefone — telefone aqui não funciona. Para vincular sem esperar o
+          colaborador, use na ficha <b>Ações › Link de vínculo do Telegram</b> e mande o link
+          para ele tocar. Só edite este campo em caso de exceção.
         </p>
       </div>
       <div className="space-y-2">
