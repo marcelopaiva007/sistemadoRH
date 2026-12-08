@@ -26,6 +26,21 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.219.0",
+    data: "08/12/2026",
+    titulo: "Link de vínculo do Telegram, portal sem \"link já usado\", convites pelo Telegram sem teto e CEP automático",
+    itens: [
+      "Ficha › Ações › Link de vínculo do Telegram: gera um link individual para mandar ao colaborador por WhatsApp. Ele toca no link, toca em \"Iniciar\" e o Telegram fica vinculado à ficha — sem compartilhar contato nem digitar CPF. O link vale 7 dias e só serve para aquela pessoa.",
+      "Campo \"Chat ID do Telegram\": deixa de aceitar número de telefone (telefone ali nunca funcionava — o envio falhava em silêncio).",
+      "Bot: quem já está vinculado e manda /start ou uma mensagem que o bot não entende recebe \"Você já está vinculado — para abrir o portal, mande /portal\", em vez de repetir a instrução de vínculo.",
+      "Portal: acaba o \"esse link já foi usado\" de quem tinha o link aberto duas vezes pelo navegador do Telegram. Reabrir o mesmo link até 2 minutos depois da entrada entra de novo; link já usado num aparelho que já está logado leva direto ao portal; e um link repetido não derruba mais a sessão aberta. Para quem abre uma vez, nada muda: continua um toque.",
+      "Pesquisas › Enviar pendentes: os convites de quem tem Telegram saem todos, mesmo com o limite diário de e-mails atingido. O limite vale só para quem recebe por e-mail; quando sobra só esse grupo, a tela avisa que o envio automático termina amanhã.",
+      "Contracheques: a tela mostra quantos e-mails o sistema já mandou hoje, de todas as marcas e logins, quanto sobra do limite de 85 e de onde vieram (contracheque, comprovante, lembretes…).",
+      "Ficha › Endereço e portal › Meu cadastro: ao digitar o CEP, rua, bairro, cidade e UF são preenchidos sozinhos (ViaCEP). Falta só o número.",
+      "Ficha › Estrutura: o campo \"Reporta a\" não volta mais a mostrar o líder antigo logo depois de salvar.",
+    ],
+  },
+  {
     versao: "1.218.0",
     data: "27/11/2026",
     titulo: "Anexo de evidência no pedido de ajuste de ponto",

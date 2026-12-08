@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { paraInputDate } from "@/lib/datas";
 import type { ActionResult } from "@/lib/constants";
+import { useCepAutopreencher } from "@/components/cep-autopreencher";
 
 // Peças de formulário compartilhadas pelos blocos da ficha e pelos diálogos do
 // DP. Tudo aqui é HTML nativo com `name` — os formulários postam FormData
@@ -53,6 +54,33 @@ export function CampoTexto({
   return (
     <Campo label={label} className={className} required={props.required}>
       <Input name={name} defaultValue={defaultValue ?? ""} {...props} />
+    </Campo>
+  );
+}
+
+/**
+ * CEP que preenche logradouro, bairro, cidade e UF do mesmo formulário
+ * (O.S. 08/12/2026, item 8). Os campos irmãos precisam ter esses `name`.
+ */
+export function CampoCep({
+  defaultValue,
+  className,
+}: {
+  defaultValue?: string | null;
+  className?: string;
+}) {
+  const { aoMudarCep, aviso } = useCepAutopreencher();
+  return (
+    <Campo label="CEP" className={className}>
+      <Input
+        name="cep"
+        defaultValue={defaultValue ?? ""}
+        maxLength={9}
+        inputMode="numeric"
+        placeholder="00000-000"
+        onChange={aoMudarCep}
+      />
+      {aviso && <p className="text-xs text-muted-foreground">{aviso}</p>}
     </Campo>
   );
 }

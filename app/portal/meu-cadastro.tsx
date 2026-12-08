@@ -13,6 +13,7 @@ import { atualizarMeusDados, enviarMeuDocumento } from "@/lib/actions/portal-cad
 import { formatarCpf } from "@/lib/cpf";
 import { TIPOS_DOCUMENTO_ENVIAVEIS_PELO_PORTAL } from "@/lib/constants-dp";
 import type { ActionResult } from "@/lib/constants";
+import { useCepAutopreencher } from "@/components/cep-autopreencher";
 
 const inicial: ActionResult = { ok: true };
 
@@ -46,6 +47,25 @@ export type MeusDados = {
   ctpsUf: string | null;
   tituloEleitor: string | null;
 };
+
+/** CEP que preenche rua, bairro, cidade e UF sozinho (O.S. 08/12/2026, item 8). */
+function CampoCep({ defaultValue, className }: { defaultValue?: string | null; className?: string }) {
+  const { aoMudarCep, aviso } = useCepAutopreencher();
+  return (
+    <div className={className}>
+      <Campo
+        name="cep"
+        label="CEP"
+        defaultValue={defaultValue}
+        inputMode="numeric"
+        maxLength={9}
+        placeholder="00000-000"
+        onChange={aoMudarCep}
+      />
+      {aviso && <p className="mt-1 text-xs text-muted-foreground">{aviso}</p>}
+    </div>
+  );
+}
 
 function Campo({
   name,
@@ -185,7 +205,7 @@ export function MeuCadastro({ dados, faltando }: { dados: MeusDados; faltando: n
 
           <Secao titulo="Endereço">
             <div className="grid gap-3 sm:grid-cols-6">
-              <Campo name="cep" label="CEP" defaultValue={dados.cep} className="sm:col-span-2" inputMode="numeric" />
+              <CampoCep defaultValue={dados.cep} className="sm:col-span-2" />
               <Campo name="logradouro" label="Rua / Avenida" defaultValue={dados.logradouro} className="sm:col-span-4" />
               <Campo name="numeroEndereco" label="Número" defaultValue={dados.numeroEndereco} className="sm:col-span-2" />
               <Campo name="complemento" label="Complemento" defaultValue={dados.complemento} className="sm:col-span-4" />

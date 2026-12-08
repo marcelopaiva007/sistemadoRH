@@ -801,6 +801,8 @@ export type EnvioLoteResult = {
   falhas: number;
   restantes: number;
   error?: string;
+  /** Sobrou só quem depende de e-mail e o saldo do dia acabou — não é erro de ninguém. */
+  aguardandoCotaEmail?: boolean;
 };
 
 // Envia UM LOTE de convites pendentes/falhos e devolve quantos restam — o
@@ -814,9 +816,6 @@ export async function enviarConvites(
 ): Promise<EnvioLoteResult> {
   await requireEmpresaAccess(empresaId);
 
-  // Teto GLOBAL de envios por dia (Brasília) — compartilhado com o envio
-  // automático diário. Atingido o teto, o restante sai nos próximos dias.
-  const orcamento = await enviosRestantesHoje();
   // Só quem está ativo. Um convite pendente de cadastro desativado (tirado da
   // pesquisa por não ser funcionário, ou desligado depois da geração) não pode
   // consumir orçamento de envio nem contar como "restante" — o loop do cliente
@@ -827,33 +826,57 @@ export async function enviarConvites(
     status: { in: ["PENDING", "FAILED"] },
     colaborador: { ativo: true },
   };
-  if (orcamento <= 0) {
-    const restantes = await prisma.surveyToken.count({ where: restantesQuery });
-    return {
-      ok: false,
-      enviados: 0,
-      falhas: 0,
-      restantes,
-      error: `Limite diário de ${LIMITE_DIARIO_ENVIOS} envios atingido — o envio automático continua amanhã.`,
-    };
-  }
+  const tamanho = Math.min(Math.max(limite, 1), 30);
+  const incluir = { colaborador: true, pesquisa: true } as const;
+  // PENDING antes de FAILED: um convite com falha permanente (ex.: sem canal)
+  // não pode monopolizar os lotes e impedir os pendentes de sair.
+  const ordem = [{ status: "desc" as const }, { createdAt: "asc" as const }];
 
-  const lote = await prisma.surveyToken.findMany({
-    where: restantesQuery,
-    include: { colaborador: true, pesquisa: true },
-    // PENDING antes de FAILED: um convite com falha permanente (ex.: sem canal)
-    // não pode monopolizar os lotes e impedir os pendentes de sair.
-    orderBy: [{ status: "desc" }, { createdAt: "asc" }],
-    take: Math.min(Math.max(limite, 1), 30, orcamento),
+  // TELEGRAM PRIMEIRO E SEM TETO (O.S. 08/12/2026, item 6). O teto diário de
+  // LIMITE_DIARIO_ENVIOS é de E-MAIL — é o provedor de e-mail que limita. Até
+  // a v1.218.0 este lote inteiro era dimensionado pelo saldo de e-mail: com o
+  // saldo zerado (dia de contracheque), nem os convites do Telegram saíam, e o
+  // RH tinha que mandar um por um pelo botão da linha. O envio automático das
+  // 10h (lib/convites.ts) já separava os dois canais; agora o botão também.
+  // Fase 1 — convites PENDENTES de quem tem Telegram: saem sem olhar o saldo.
+  const loteTelegram = await prisma.surveyToken.findMany({
+    where: { ...restantesQuery, status: "PENDING", colaborador: { ativo: true, telegramChatId: { not: null } } },
+    include: incluir,
+    orderBy: ordem,
+    take: tamanho,
   });
+
+  // Fase 2 — o resto (pendentes sem Telegram, que vão por e-mail, e as falhas
+  // de qualquer canal), só depois que a fase 1 esvaziou. E-mail até o saldo do
+  // dia; sem saldo, só as falhas de Telegram são retentadas.
+  let lote = loteTelegram;
+  let orcamento = 0;
+  if (loteTelegram.length === 0) {
+    orcamento = await enviosRestantesHoje();
+    lote = await prisma.surveyToken.findMany({
+      where:
+        orcamento > 0
+          ? restantesQuery
+          : { ...restantesQuery, status: "FAILED", colaborador: { ativo: true, telegramChatId: { not: null } } },
+      include: incluir,
+      orderBy: ordem,
+      take: orcamento > 0 ? Math.min(tamanho, orcamento) : tamanho,
+    });
+  }
 
   let enviados = 0;
   let falhas = 0;
+  let semCota = false;
   let ultimoErro: string | undefined;
   for (const token of lote) {
     const resultado = await enviarUmConvite(token);
     if (resultado.ok) enviados++;
-    else {
+    else if (resultado.semCota) {
+      // Teto batido no meio do lote (outro envio gastou a cota): para aqui —
+      // o resto sairia como uma recusa por pessoa.
+      semCota = true;
+      break;
+    } else {
       falhas++;
       ultimoErro = resultado.error;
     }
@@ -867,11 +890,26 @@ export async function enviarConvites(
       acao: "ENVIAR_CONVITE",
       entidade: "SurveyToken",
       entidadeId: pesquisaId,
-      resumo: `Lote de convites da pesquisa "${lote[0].pesquisa.titulo}": ${enviados} enviado(s), ${falhas} falha(s).`,
+      resumo: `Lote de convites da pesquisa "${lote[0].pesquisa.titulo}"${loteTelegram.length > 0 ? " (Telegram)" : ""}: ${enviados} enviado(s), ${falhas} falha(s).`,
     });
   }
 
   revalidatePath(`/rh/${empresaId}/pesquisas/${pesquisaId}`);
+
+  // Sobrou só quem depende de e-mail e o saldo do dia acabou: não é falha de
+  // ninguém — diz isso com todas as letras, e o envio automático termina amanhã.
+  if (restantes > 0 && enviados === 0 && (semCota || (loteTelegram.length === 0 && orcamento <= 0 && lote.length === 0))) {
+    return {
+      ok: false,
+      enviados,
+      falhas,
+      restantes,
+      aguardandoCotaEmail: true,
+      error:
+        `Todos os convites com Telegram já saíram. ${restantes} sem Telegram dependem de e-mail, e o limite diário ` +
+        `de ${LIMITE_DIARIO_ENVIOS} e-mails já foi atingido — o envio automático manda amanhã`,
+    };
+  }
   return { ok: falhas === 0, enviados, falhas, restantes, error: ultimoErro };
 }
 

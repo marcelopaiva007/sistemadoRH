@@ -10,7 +10,7 @@ import {
   CAUSAS_DESLIGAMENTO,
   TIPOS_CONTRATO,
 } from "@/lib/constants-dp";
-import { Campo, CampoData, CampoSelect, CampoTexto, FormularioAction } from "./campos";
+import { Campo, CampoCep, CampoData, CampoSelect, CampoTexto, FormularioAction } from "./campos";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatarCpf } from "@/lib/cpf";
 
@@ -166,7 +166,16 @@ export function FichaBlocos({
           <Campo label="Reporta a" className="sm:col-span-2">
             {/* Sem CampoSelect: aqui a opção vazia é um valor de verdade
                 ("sem líder"), não um placeholder a ser rejeitado. */}
-            <select name="supervisorId" defaultValue={c.supervisorId ?? ""} className={classeSelect}>
+            {/* `key` = valor salvo, como no CampoSelect (O.S. 08/12/2026,
+                item 3): sem ela o React 19 reseta o formulário depois do
+                salvar e o <select> volta ao líder ANTIGO na tela — e o
+                próximo salvar do bloco regravava o antigo por cima. */}
+            <select
+              key={c.supervisorId ?? ""}
+              name="supervisorId"
+              defaultValue={c.supervisorId ?? ""}
+              className={classeSelect}
+            >
               <option value="">Sem líder</option>
               {(c.supervisor && !candidatosSupervisor.some((s) => s.id === c.supervisor!.id)
                 ? [c.supervisor, ...candidatosSupervisor]
@@ -214,7 +223,7 @@ export function FichaBlocos({
 
       <Bloco titulo="Endereço" acao={acao}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <CampoTexto name="cep" label="CEP" defaultValue={c.cep} maxLength={9} />
+          <CampoCep defaultValue={c.cep} />
           <CampoTexto name="logradouro" label="Logradouro" defaultValue={c.logradouro} />
           <CampoTexto name="numeroEndereco" label="Número" defaultValue={c.numeroEndereco} />
           <CampoTexto name="complemento" label="Complemento" defaultValue={c.complemento} />

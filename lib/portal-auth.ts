@@ -74,36 +74,91 @@ export async function criarLinkDeAcesso(
 }
 
 export type ResultadoEntrada =
-  | { ok: true; sessaoToken: string; expiraEm: Date; colaboradorId: string }
+  | { ok: true; sessaoToken: string; expiraEm: Date; colaboradorId: string; reabertura?: boolean }
   | { ok: false; motivo: "invalido" | "expirado" | "usado" };
+
+/**
+ * Tolerância para o MESMO link aberto de novo logo depois do primeiro uso
+ * (O.S. 08/12/2026, item 5). O navegador do Telegram às vezes carrega o
+ * endereço duas vezes: a primeira abertura, invisível, gastava o token e
+ * criava a sessão; a segunda — a que a pessoa vê — dava "esse link já foi
+ * usado". Caso do João Marcelo em 07/12/2026: três links novos, cada um com
+ * "Entrou no portal" na auditoria, e ele sem conseguir entrar.
+ *
+ * Dentro da janela, a reabertura ganha uma sessão nova. A exposição quase não
+ * muda: antes do primeiro uso o link já vale 15 minutos para quem o tiver.
+ */
+const SEGUNDOS_TOLERANCIA_REABERTURA = 120;
+
+/**
+ * Este uso do link foi uma ENTRADA de verdade (abriu sessão na hora)? Pedir
+ * /portal de novo também marca os links anteriores como usados — esses não
+ * podem ser reabertos pela tolerância. A sessão nasce no mesmo instante do
+ * consumo; o link só invalidado não tem sessão nenhuma colada no `usadoEm`.
+ */
+async function foiEntradaRecente(
+  acesso: { colaboradorId: string; usadoEm: Date | null },
+  agora: Date,
+): Promise<boolean> {
+  if (!acesso.usadoEm) return false;
+  if (agora.getTime() - acesso.usadoEm.getTime() > SEGUNDOS_TOLERANCIA_REABERTURA * 1000) return false;
+  const sessao = await prisma.portalSessao.findFirst({
+    where: {
+      colaboradorId: acesso.colaboradorId,
+      createdAt: { gte: acesso.usadoEm, lte: new Date(acesso.usadoEm.getTime() + 10_000) },
+    },
+    select: { id: true },
+  });
+  return !!sessao;
+}
+
+async function abrirSessao(colaboradorId: string): Promise<{ sessaoToken: string; expiraEm: Date }> {
+  const sessaoToken = novoToken();
+  const expiraEm = new Date(Date.now() + HORAS_VALIDADE_SESSAO * 60 * 60 * 1000);
+  await prisma.portalSessao.create({
+    data: { colaboradorId, tokenHash: hash(sessaoToken), expiraEm },
+  });
+  return { sessaoToken, expiraEm };
+}
 
 /**
  * Queima o token de entrada e abre uma sessão. O `updateMany` com
  * `usadoEm: null` é o que garante uso único mesmo se o link for aberto duas
- * vezes ao mesmo tempo (pré-visualização do Telegram, duplo toque).
+ * vezes ao mesmo tempo (pré-visualização do Telegram, duplo toque). A única
+ * exceção é a reabertura logo após a entrada (SEGUNDOS_TOLERANCIA_REABERTURA).
  */
 export async function consumirLinkDeAcesso(token: string): Promise<ResultadoEntrada> {
+  const agora = new Date();
   const acesso = await prisma.portalAcesso.findUnique({
     where: { tokenHash: hash(token) },
     select: { id: true, colaboradorId: true, expiraEm: true, usadoEm: true },
   });
   if (!acesso) return { ok: false, motivo: "invalido" };
-  if (acesso.usadoEm) return { ok: false, motivo: "usado" };
-  if (acesso.expiraEm < new Date()) return { ok: false, motivo: "expirado" };
+
+  const reabertura = async (): Promise<ResultadoEntrada> => {
+    // Relê: duas aberturas simultâneas chegam aqui com o `usadoEm` da outra.
+    const atual = await prisma.portalAcesso.findUnique({
+      where: { id: acesso.id },
+      select: { colaboradorId: true, usadoEm: true },
+    });
+    if (atual && (await foiEntradaRecente(atual, agora))) {
+      const sessao = await abrirSessao(atual.colaboradorId);
+      return { ok: true, ...sessao, colaboradorId: atual.colaboradorId, reabertura: true };
+    }
+    return { ok: false, motivo: "usado" };
+  };
+
+  if (acesso.usadoEm) return reabertura();
+  if (acesso.expiraEm < agora) return { ok: false, motivo: "expirado" };
 
   const { count } = await prisma.portalAcesso.updateMany({
     where: { id: acesso.id, usadoEm: null },
-    data: { usadoEm: new Date() },
+    data: { usadoEm: agora },
   });
-  if (count === 0) return { ok: false, motivo: "usado" };
+  if (count === 0) return reabertura();
 
-  const sessaoToken = novoToken();
-  const expiraEm = new Date(Date.now() + HORAS_VALIDADE_SESSAO * 60 * 60 * 1000);
-  await prisma.portalSessao.create({
-    data: { colaboradorId: acesso.colaboradorId, tokenHash: hash(sessaoToken), expiraEm },
-  });
-
-  return { ok: true, sessaoToken, expiraEm, colaboradorId: acesso.colaboradorId };
+  const sessao = await abrirSessao(acesso.colaboradorId);
+  return { ok: true, ...sessao, colaboradorId: acesso.colaboradorId };
 }
 
 export type SessaoPortal = {

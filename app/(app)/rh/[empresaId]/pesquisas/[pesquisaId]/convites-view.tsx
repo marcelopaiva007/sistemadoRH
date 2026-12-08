@@ -198,6 +198,16 @@ export function ConvitesView({
           { id: progresso }
         );
         if (lote.restantes === 0) break;
+        if (lote.enviados === 0 && lote.aguardandoCotaEmail) {
+          // O.S. 08/12/2026, item 6: Telegram já foi todo; o que falta é
+          // e-mail, e a cota do dia acabou. Não há o que corrigir.
+          toast.warning(
+            `${totalEnviados} convite(s) enviado(s) agora. ${lote.error}.`,
+            { id: progresso, duration: 12000 }
+          );
+          setPendingAction(null);
+          return;
+        }
         if (lote.enviados === 0) {
           toast.error(
             `Envio interrompido: ${lote.restantes} convite(s) não puderam ser enviados` +

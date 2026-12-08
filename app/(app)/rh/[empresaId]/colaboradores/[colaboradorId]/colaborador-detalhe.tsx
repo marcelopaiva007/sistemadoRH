@@ -25,6 +25,7 @@ import type { ResumoFerias } from "@/lib/ferias";
 import type { ConformidadeColaborador, SituacaoExame } from "@/lib/conformidade";
 import { AtivarDesativarButton } from "../ativar-desativar-button";
 import { DesvincularTelegramButton } from "../desvincular-telegram-button";
+import { LinkVinculoTelegramButton } from "../link-vinculo-telegram-button";
 import { CobrarCadastroButton } from "../cobrar-cadastro-button";
 import { ExcluirColaboradorButton } from "../excluir-colaborador-button";
 import { FichaBlocos } from "./ficha-blocos";
@@ -218,6 +219,17 @@ export function ColaboradorDetalhe({
               {colaborador.telegramChatId && (
                 <DropdownMenuItem closeOnClick={false}>
                   <DesvincularTelegramButton
+                    empresaId={empresaId}
+                    colaboradorId={colaborador.id}
+                    nome={colaborador.nome}
+                  />
+                </DropdownMenuItem>
+              )}
+              {/* Sem Telegram: o link individual que o RH manda por WhatsApp
+                  (O.S. 08/12/2026, item 4) — a pessoa só toca e vincula. */}
+              {colaborador.ativo && !colaborador.telegramChatId && (
+                <DropdownMenuItem closeOnClick={false}>
+                  <LinkVinculoTelegramButton
                     empresaId={empresaId}
                     colaboradorId={colaborador.id}
                     nome={colaborador.nome}
