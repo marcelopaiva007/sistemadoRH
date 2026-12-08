@@ -105,7 +105,7 @@ async function foiEntradaRecente(
   const sessao = await prisma.portalSessao.findFirst({
     where: {
       colaboradorId: acesso.colaboradorId,
-      createdAt: { gte: acesso.usadoEm, lte: new Date(acesso.usadoEm.getTime() + 10_000) },
+      criadaEm: { gte: acesso.usadoEm, lte: new Date(acesso.usadoEm.getTime() + 10_000) },
     },
     select: { id: true },
   });
