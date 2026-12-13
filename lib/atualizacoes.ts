@@ -26,6 +26,17 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.222.1",
+    data: "13/12/2026",
+    horario: "11:00",
+    titulo: "Correções de segurança nas bibliotecas de e-mail e de PDF",
+    itens: [
+      "Biblioteca de envio de e-mail (nodemailer) atualizada da 9.1.1 para a 10.6.6: corrige falhas graves conhecidas, entre elas uma que podia expor a senha do SMTP e outras que permitiam derrubar o envio.",
+      "Biblioteca usada na geração de PDF (dompurify) atualizada para a 3.5.1, que corrige uma falha grave conhecida.",
+      "Verificação de vulnerabilidades das dependências: zero pendências. Nada muda no uso do sistema.",
+    ],
+  },
+  {
     versao: "1.222.0",
     data: "13/12/2026",
     horario: "11:30",
