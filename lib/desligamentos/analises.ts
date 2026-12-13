@@ -11,7 +11,7 @@
 // admissão (marcas de lib/transferencia.ts), turnover por `turnoverNoPeriodo`,
 // tempo de casa pela admissão no GRUPO (`inicioNoGrupo`).
 import { headcountMensal, movimentoMensal, turnoverNoPeriodo } from "@/lib/bi";
-import { CAUSAS_DESLIGAMENTO } from "@/lib/constants-dp";
+import { CAUSAS_DESLIGAMENTO, CAUSA_SEM_REGISTRO } from "@/lib/constants-dp";
 import { ehSetorSemSetor } from "@/lib/retrato-desligamento";
 import {
   classeDoMotivo,
@@ -283,7 +283,7 @@ export function validarIndicadoresNegocio(
 export const SEM_CAUSA = "SEM_CAUSA";
 
 /** A ordem das causas nos gráficos: a lista oficial e, por último, "sem causa registrada". */
-export const ORDEM_DAS_CAUSAS: string[] = [...CAUSAS_DESLIGAMENTO.map((c) => c.value), SEM_CAUSA];
+export const ORDEM_DAS_CAUSAS: string[] = [...CAUSAS_DESLIGAMENTO.map((c) => c.value), CAUSA_SEM_REGISTRO, SEM_CAUSA];
 
 export type LinhaMotivos = {
   chave: string;
@@ -370,7 +370,10 @@ export function pendenciasDeDados(
     (b.dataDesligamento?.getTime() ?? 0) - (a.dataDesligamento?.getTime() ?? 0) || a.nome.localeCompare(b.nome, "pt-BR");
   const saidas = fichas.filter(ehDesligamento).sort(maisRecentePrimeiro);
   return {
-    setorNaoDefinido: saidas.filter((f) => ehSetorSemSetor(f.setor)).map(item),
+    // Ficha antiga já regularizada (v1.223.0) cujo setor não deu para deduzir
+    // fica no balde "Não definido" das contas, mas sai da lista de pendências:
+    // não há mais o que corrigir.
+    setorNaoDefinido: saidas.filter((f) => ehSetorSemSetor(f.setor) && !f.regularizadaHistorico).map(item),
     semMotivo: saidas.filter((f) => !f.motivoDesligamento).map(item),
     semCausa: saidas.filter((f) => !f.causaDesligamento).map(item),
     semData: fichas

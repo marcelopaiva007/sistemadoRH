@@ -20,6 +20,9 @@ const COR_DA_CAUSA: Record<string, string> = {
   PEDIDO_COLABORADOR: "#2d6a4f",
   FIM_CONTRATO: "#3b5bdb",
   OUTROS: "#bab6b6",
+  // Histórico regularizado (v1.223.0): ausência de dado aceita — cinza com
+  // um tom a mais que "sem causa", que é ausência ainda a corrigir.
+  SEM_REGISTRO: "#d3d0d0",
   [SEM_CAUSA]: "#e2dfdf",
 };
 

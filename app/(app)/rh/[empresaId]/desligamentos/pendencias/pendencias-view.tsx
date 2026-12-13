@@ -11,6 +11,7 @@ import { usePaginacao } from "@/lib/use-paginacao";
 import type { PendenciaDeDado, PendenciasDeDados } from "@/lib/desligamentos/analises";
 import type { FiltrosDaArea } from "@/lib/desligamentos/area";
 import { FiltrosDaAreaBarra } from "../filtros-da-area";
+import { RegularizarHistorico } from "./regularizar-historico";
 
 /** Cada tipo de pendência: o que falta, o que isso estraga e onde corrigir. */
 const SECOES: { chave: keyof PendenciasDeDados; titulo: string; curto: string; consequencia: string; comoCorrigir: string }[] = [
@@ -57,11 +58,13 @@ export function PendenciasView({
   pendencias,
   filtros,
   nomeDoRecorte,
+  podeRegularizar,
 }: {
   empresaId: string;
   pendencias: PendenciasDeDados;
   filtros: FiltrosDaArea;
   nomeDoRecorte: string | null;
+  podeRegularizar: boolean;
 }) {
   const total = SECOES.reduce((t, s) => t + pendencias[s.chave].length, 0);
   return (
@@ -92,6 +95,8 @@ export function PendenciasView({
           />
         ))}
       </FaixaDeIndicadores>
+
+      {podeRegularizar && total > 0 && <RegularizarHistorico empresaId={empresaId} />}
 
       {SECOES.filter((s) => pendencias[s.chave].length > 0).map((s) => (
         <SecaoPendencia key={s.chave} empresaIdDaRota={empresaId} titulo={s.titulo} consequencia={s.consequencia} comoCorrigir={s.comoCorrigir} itens={pendencias[s.chave]} />

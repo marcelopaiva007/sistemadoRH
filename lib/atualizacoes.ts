@@ -26,6 +26,20 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.223.0",
+    data: "13/12/2026",
+    horario: "12:00",
+    titulo: "Regularizar de uma vez os desligamentos antigos (anteriores ao sistema)",
+    itens: [
+      "Desligamentos › Pendências: novo quadro \"Desligamentos antigos (antes de 16/08/2026)\", só para a diretoria. Mostra uma prévia de cada ficha e só grava quando a diretoria confirma.",
+      "Causa da saída vazia: quando o motivo legal já diz a causa (pedido de demissão, fim de contrato, aposentadoria, falecimento), ela é preenchida; nos demais casos, a ficha recebe a causa \"Sem registro (anterior ao sistema)\", que aparece como fatia própria nos gráficos, separada de \"sem causa registrada\".",
+      "Setor \"Demitidos\" ou \"Não definido\": o setor é deduzido pelo cargo só quando pelo menos 2 pessoas têm o mesmo cargo e 60% ou mais delas estão no mesmo setor (primeiro no mesmo CNPJ, depois no grupo). Sem maioria clara, a ficha continua em \"Não definido\" nas contas e sai da lista de pendências.",
+      "Cada ficha guarda o que foi feito e por quem, e a trilha de auditoria registra a operação. Nada é inventado.",
+      "Saídas a partir de 16/08/2026 não entram: o RH e o gestor ainda sabem a causa e continuam respondendo na ficha.",
+      "A causa \"Sem registro\" não pode ser escolhida em desligamento novo — só aparece no formulário da ficha que já está assim, para editar outro campo não apagar a marca.",
+    ],
+  },
+  {
     versao: "1.222.1",
     data: "13/12/2026",
     horario: "11:00",

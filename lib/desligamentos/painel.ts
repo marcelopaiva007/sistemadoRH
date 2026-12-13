@@ -70,6 +70,8 @@ export type FichaDoPainel = VinculoParaTurnover & {
   saidaPorTransferencia: boolean;
   entradaPorTransferencia: boolean;
   temRetrato: boolean;
+  /** Ficha antiga regularizada em lote (lib/desligamentos/regularizacao.ts): o que faltava não existe mais. */
+  regularizadaHistorico?: boolean;
 };
 
 export type ChavePeriodo = "ano" | "12m" | "24m" | "personalizado";

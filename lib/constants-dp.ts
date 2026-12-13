@@ -177,6 +177,29 @@ export const CAUSAS_DESLIGAMENTO = [
 
 export type CausaDesligamento = (typeof CAUSAS_DESLIGAMENTO)[number]["value"];
 
+/**
+ * Causa de saída ANTIGA que ninguém registrou na época (v1.223.0, decisão do
+ * CEO em 13/12/2026): desligamento anterior a PRIMEIRO_DESLIGAMENTO_COBRADO
+ * cuja causa não dá mais para saber. Não é uma das opções do formulário —
+ * desligamento novo continua obrigado a dizer a causa de verdade —, só a
+ * regularização em lote (lib/desligamentos/regularizacao.ts) grava este
+ * valor. Nos gráficos aparece como fatia própria, separada de "sem causa
+ * registrada" (que é pendência a corrigir).
+ */
+export const CAUSA_SEM_REGISTRO = "SEM_REGISTRO";
+export const ROTULO_CAUSA_SEM_REGISTRO = "Sem registro (anterior ao sistema)";
+
+/** Opções da causa no formulário: as de verdade, mais "sem registro" só quando a ficha já está assim (para editar outro campo não apagar a marca). */
+export function opcoesDeCausa(atual: string | null | undefined): { value: string; label: string }[] {
+  const base: { value: string; label: string }[] = CAUSAS_DESLIGAMENTO.map((c) => ({ value: c.value, label: c.label }));
+  return atual === CAUSA_SEM_REGISTRO ? [...base, { value: CAUSA_SEM_REGISTRO, label: ROTULO_CAUSA_SEM_REGISTRO }] : base;
+}
+
+/** Na CORREÇÃO de uma ficha (não no registro de saída novo): aceita manter "sem registro". */
+export function ehCausaOuSemRegistro(v: unknown): boolean {
+  return v === CAUSA_SEM_REGISTRO || ehCausaDesligamento(v);
+}
+
 export function ehCausaDesligamento(v: unknown): v is CausaDesligamento {
   return typeof v === "string" && CAUSAS_DESLIGAMENTO.some((c) => c.value === v);
 }
@@ -212,7 +235,7 @@ export const escolaridadeLabel = rotulo(ESCOLARIDADES);
 export const parentescoLabel = rotulo(PARENTESCOS);
 export const tipoContaLabel = rotulo(TIPOS_CONTA_BANCARIA);
 export const motivoDesligamentoLabel = rotulo(MOTIVOS_DESLIGAMENTO);
-export const causaDesligamentoLabel = rotulo(CAUSAS_DESLIGAMENTO);
+export const causaDesligamentoLabel = rotulo([...CAUSAS_DESLIGAMENTO, { value: CAUSA_SEM_REGISTRO, label: ROTULO_CAUSA_SEM_REGISTRO }] as const);
 
 // Tamanho máximo de anexo. Vercel limita o corpo de uma requisição de função a
 // 4,5 MB — 4 MB deixa margem para o resto do formulário.

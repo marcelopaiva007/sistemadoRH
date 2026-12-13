@@ -11,7 +11,7 @@ import { ITENS_OFFBOARDING, itemOffboardingLabel } from "@/lib/constants-offboar
 import {
   MOTIVOS_DESLIGAMENTO,
   causaDesligamentoLabel,
-  ehCausaDesligamento,
+  ehCausaOuSemRegistro,
   motivoDesligamentoLabel,
   PRIMEIRO_DESLIGAMENTO_COBRADO,
 } from "@/lib/constants-dp";
@@ -109,7 +109,7 @@ export async function corrigirDadosDesligamento(
   let causa: string | null | undefined = undefined;
   if (formData.has("causaDesligamento")) {
     const bruta = String(formData.get("causaDesligamento") ?? "").trim();
-    if (bruta && !ehCausaDesligamento(bruta)) return { ok: false, error: "Causa da saída inválida." };
+    if (bruta && !ehCausaOuSemRegistro(bruta)) return { ok: false, error: "Causa da saída inválida." };
     causa = bruta || null;
   }
   // Transferência não tem causa: a pessoa não saiu do grupo.

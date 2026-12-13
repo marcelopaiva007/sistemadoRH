@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   MOTIVOS_DESLIGAMENTO,
-  CAUSAS_DESLIGAMENTO,
+  opcoesDeCausa,
   causaDesligamentoLabel,
   motivoDesligamentoLabel,
   PRIMEIRO_DESLIGAMENTO_COBRADO,
@@ -269,7 +269,7 @@ export function DesligamentosView({
               <CampoSelect
                 name="causaDesligamento"
                 label="Causa da saída"
-                opcoes={CAUSAS_DESLIGAMENTO}
+                opcoes={opcoesDeCausa(editando.causaDesligamento)}
                 defaultValue={editando.causaDesligamento}
               />
             </FormularioAction>

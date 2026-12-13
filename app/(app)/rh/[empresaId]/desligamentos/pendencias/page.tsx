@@ -28,6 +28,7 @@ export default async function PendenciasDaAreaPage({
       pendencias={pendenciasDeDados(area.fichas, formatarData, area.base.possiveisTransferencias)}
       filtros={area.filtros}
       nomeDoRecorte={area.nomeDoRecorte}
+      podeRegularizar={area.podeConfigurar}
     />
   );
 }
