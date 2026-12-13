@@ -26,6 +26,23 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.221.0",
+    data: "13/12/2026",
+    horario: "11:00",
+    titulo: "Relatório gerencial de RH no e-mail mensal da diretoria",
+    itens: [
+      "Diretoria e administradores passam a receber, no e-mail mensal, um relatório gerencial do mês que fechou — mesmo em mês sem alerta.",
+      "Abre com os pontos de atenção do mês, em frases curtas: turnover do ano contra a meta e o limite, custo além da meta, aumento de saídas, saídas a pedido, contratação errada, equipe com maior turnover, eNPS negativo, férias vencidas e sinais parados.",
+      "Meta de desligamento do ano: realizado, meta e limite em pessoas, projeção para 31/12 e custo estimado em reais.",
+      "Movimento do mês contra o mês anterior: admissões, desligamentos, saldo, turnover e quadro; saídas a pedido × pela empresa; causas das saídas.",
+      "Quem saiu no mês, com setor, gestor, causa, quem decidiu e tempo de casa.",
+      "Contratação errada nos últimos 12 meses (saídas antes de 90 dias) e os gestores que mais perderam gente nova.",
+      "Gestores e setores com turnover acima da meta nos últimos 12 meses, com custo — equipes muito pequenas ficam de fora para não distorcer.",
+      "Clima, riscos e operação: eNPS das pesquisas recentes, sinais abertos, vagas abertas e pendências de prazo (férias vencidas, contratos, NR, EPI, CAT, eSocial, aviso prévio, horas extras, atestados).",
+      "Cada pessoa da diretoria recebe só o que enxerga no sistema: quem está restrito a algumas marcas recebe o relatório e os alertas só dessas marcas.",
+    ],
+  },
+  {
     versao: "1.220.0",
     data: "13/12/2026",
     horario: "10:30",

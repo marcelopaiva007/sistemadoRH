@@ -19,9 +19,20 @@
 //
 // Remetente neutro ("Sistema do RH"): o sistema é produto FASTMAI e vai para
 // outros clientes — não pode sair com nome de marca de cliente.
+//
+// Desde a v1.221.0 (13/12/2026), quem dirige (ADMIN e DIRETORIA) recebe neste
+// mesmo e-mail o RELATÓRIO GERENCIAL do mês (lib/relatorio-gerencial-mensal.ts)
+// antes dos alertas — mesmo em mês sem alerta nenhum. E os alertas de quem
+// dirige passam a respeitar o escopo dela: diretoria presa a uma marca não
+// recebe mais alerta de CNPJ de outra marca.
 import { prisma } from "@/lib/prisma";
 import { sendEmail, normalizarEmail, hojeBrasiliaYmd } from "@/lib/email";
 import type { ItemAlerta, TipoItemAlerta } from "@/lib/alertas";
+import { montarPanorama, renderizarPanorama, type Panorama } from "@/lib/relatorio-gerencial-mensal";
+import { hojeUTC } from "@/lib/datas";
+
+/** Quem dirige e o que enxerga — montado pela rota (depende de lib/rh-auth-guard). */
+export type Dirigente = { email: string; nome: string; escopo: string[] };
 
 const DIA_LIMITE_DO_ENVIO = 7;
 const REMETENTE = "Sistema do RH";
@@ -43,6 +54,7 @@ export type ResultadoResumoMensal = {
   enviados: number;
   jaEnviadosNoMes: number;
   erros: number;
+  relatoriosGerenciais: number;
 };
 
 function escapar(t: string): string {
@@ -75,16 +87,34 @@ export function agruparPorDestinatario(itens: ItemAlerta[]): Map<string, { nome:
 }
 
 /** Monta assunto, texto e HTML do resumo de uma pessoa. Puro — testável sem banco. */
-export function montarResumo(nome: string, itens: ItemAlerta[], ano: number, mes: number) {
+export function montarResumo(
+  nome: string,
+  itens: ItemAlerta[],
+  ano: number,
+  mes: number,
+  panorama: { dados: Panorama; html: string; texto: string } | null = null,
+) {
   const rotuloMes = `${MESES[mes - 1]}/${ano}`;
-  const assunto = `[RH] Resumo mensal de alertas — ${rotuloMes} (${itens.length} ${itens.length === 1 ? "item" : "itens"})`;
+  const assunto = panorama
+    ? `[RH] Relatório gerencial de RH — ${panorama.dados.mesRotulo}${panorama.dados.pontosDeAtencao.length ? ` (${panorama.dados.pontosDeAtencao.length} pontos de atenção)` : ""}`
+    : `[RH] Resumo mensal de alertas — ${rotuloMes} (${itens.length} ${itens.length === 1 ? "item" : "itens"})`;
 
-  const texto: string[] = [`Olá, ${nome}.`, "", `Resumo dos alertas do RH em ${rotuloMes}:`];
+  const texto: string[] = [`Olá, ${nome}.`, ""];
   const html: string[] = [
-    `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:680px">`,
+    `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:760px">`,
     `<p>Olá, ${escapar(nome)}.</p>`,
-    `<p>Resumo dos alertas do RH em <strong>${escapar(rotuloMes)}</strong>. O acompanhamento do dia a dia fica na Central de Sinais do sistema.</p>`,
   ];
+  if (panorama) {
+    html.push(panorama.html);
+    texto.push(panorama.texto, "");
+    if (itens.length) {
+      html.push(`<h2 style="font-size:17px;margin:28px 0 4px">Alertas em aberto hoje (${itens.length})</h2>`);
+      texto.push(`ALERTAS EM ABERTO HOJE (${itens.length})`);
+    }
+  } else {
+    texto.push(`Resumo dos alertas do RH em ${rotuloMes}:`);
+    html.push(`<p>Resumo dos alertas do RH em <strong>${escapar(rotuloMes)}</strong>. O acompanhamento do dia a dia fica na Central de Sinais do sistema.</p>`);
+  }
 
   for (const secao of SECOES) {
     const daSecao = itens.filter((i) => i.tipo === secao.tipo);
@@ -127,24 +157,40 @@ export function montarResumo(nome: string, itens: ItemAlerta[], ano: number, mes
 }
 
 /**
- * Envia o resumo do mês para quem ainda não recebeu. `forcar` ignora a janela
+ * Envia o e-mail do mês para quem ainda não recebeu. `forcar` ignora a janela
  * dos dias 1–7 (disparo manual), mas nunca manda duas vezes no mesmo mês.
+ * `carregarDirigentes` (da rota) só é chamado depois da checagem da janela —
+ * fora dela, nada pesado roda.
  */
 export async function enviarResumoMensalDeAlertas(
   itens: ItemAlerta[],
-  opts: { forcar?: boolean } = {},
+  opts: { forcar?: boolean; carregarDirigentes?: () => Promise<Dirigente[]> } = {},
 ): Promise<ResultadoResumoMensal> {
   const [ano, mes, dia] = hojeBrasiliaYmd().split("-").map(Number);
-  const base = { destinatarios: 0, enviados: 0, jaEnviadosNoMes: 0, erros: 0 };
+  const base = { destinatarios: 0, enviados: 0, jaEnviadosNoMes: 0, erros: 0, relatoriosGerenciais: 0 };
 
   if (!opts.forcar && dia > DIA_LIMITE_DO_ENVIO) {
     return { ...base, pulado: `resumo mensal só sai entre os dias 1 e ${DIA_LIMITE_DO_ENVIO}` };
   }
-  if (itens.length === 0) return { ...base, pulado: "nenhuma situação em aberto" };
+
+  const dirigentes = new Map<string, Dirigente>();
+  for (const d of (await opts.carregarDirigentes?.()) ?? []) {
+    if (d.escopo.length) dirigentes.set(normalizarEmail(d.email), d);
+  }
 
   const porPessoa = agruparPorDestinatario(itens);
+  for (const [email, d] of dirigentes) {
+    const atual = porPessoa.get(email);
+    // Quem dirige só vê alerta do que enxerga no sistema.
+    const doEscopo = (atual?.itens ?? []).filter((i) => d.escopo.includes(i.empresaId));
+    porPessoa.set(email, { nome: atual?.nome ?? d.nome, itens: doEscopo });
+  }
+  if (porPessoa.size === 0) return { ...base, pulado: "ninguém para receber" };
+
   const competencia = `${ano}-${String(mes).padStart(2, "0")}`;
   const resultado = { ...base, destinatarios: porPessoa.size };
+  const panoramas = new Map<string, Promise<Panorama | null>>();
+  const hoje = hojeUTC();
 
   for (const [email, { nome, itens: daPessoa }] of porPessoa) {
     const chave = `alerta:resumo-mensal:${competencia}:${email}`;
@@ -153,7 +199,27 @@ export async function enviarResumoMensalDeAlertas(
       resultado.jaEnviadosNoMes++;
       continue;
     }
-    const { assunto, texto, html } = montarResumo(nome, daPessoa, ano, mes);
+
+    let panorama: { dados: Panorama; html: string; texto: string } | null = null;
+    const dirigente = dirigentes.get(email);
+    if (dirigente) {
+      const k = [...dirigente.escopo].sort().join(",");
+      if (!panoramas.has(k)) panoramas.set(k, montarPanorama(dirigente.escopo, hoje));
+      try {
+        const dados = await panoramas.get(k)!;
+        if (dados) {
+          const link = linkDaTela(dirigente.escopo[0], "desligamentos");
+          panorama = { dados, ...renderizarPanorama(dados, link) };
+          resultado.relatoriosGerenciais++;
+        }
+      } catch (e) {
+        // Sem panorama, o e-mail ainda sai com os alertas — falha no relatório não pode calar o alerta.
+        console.error("[resumo-mensal] falha ao montar o relatório gerencial:", e);
+      }
+    }
+    if (!panorama && daPessoa.length === 0) continue;
+
+    const { assunto, texto, html } = montarResumo(nome, daPessoa, ano, mes, panorama);
     const envio = await sendEmail({
       to: email,
       subject: assunto,
