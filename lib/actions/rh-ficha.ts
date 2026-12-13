@@ -11,7 +11,7 @@ import { violouUnique } from "@/lib/prisma-erros";
 import { criariCiclo } from "@/lib/organograma";
 import { dataDoFormulario, inicioDoDiaUTC, mesmoDiaUTC } from "@/lib/datas";
 import { validarEmailColaboradorLivre } from "@/lib/colaborador-email";
-import { ehCausaDesligamento } from "@/lib/constants-dp";
+import { ehCausaOuSemRegistro } from "@/lib/constants-dp";
 import { gravarRetratoDesligamento } from "@/lib/retrato-desligamento";
 import type { ActionResult } from "@/lib/constants";
 import { CONTRATOS_POR_PRAZO, TIPOS_CONTRATO, tipoContratoLabel } from "@/lib/constants-dp";
@@ -268,7 +268,7 @@ export async function atualizarFicha(
 
   // Valor fora da lista nunca é gravado (server action é endpoint público);
   // vazio limpa. Transferência não tem causa — limpa junto.
-  if ("causaDesligamento" in data && data.causaDesligamento !== null && !ehCausaDesligamento(data.causaDesligamento)) {
+  if ("causaDesligamento" in data && data.causaDesligamento !== null && !ehCausaOuSemRegistro(data.causaDesligamento)) {
     return { ok: false, error: "Causa do desligamento inválida." };
   }
   if ("motivoDesligamento" in data && ehTransferencia(data.motivoDesligamento as string | null)) {

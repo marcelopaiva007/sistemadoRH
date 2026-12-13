@@ -1,6 +1,6 @@
 {
   "name": "sistema-rh",
-  "version": "1.222.1",
+  "version": "1.223.0",
   "private": true,
   "scripts": {
     "// ━━━━━━━━━━━━━━━━ DESENVOLVIMENTO ━━━━━━━━━━━━━━━━": "",
@@ -85,6 +85,8 @@
     "smoke:alertas-rh": "tsx scripts/smoke-alertas-rh.ts",
     "test:alertas-resumo-mensal": "tsx scripts/test-alertas-resumo-mensal.ts",
     "smoke:relatorio-gerencial": "tsx scripts/smoke-relatorio-gerencial.ts",
+    "test:regularizacao-desligamentos": "tsx scripts/test-regularizacao-desligamentos.ts",
+    "smoke:regularizacao-desligamentos": "tsx scripts/smoke-regularizacao-desligamentos.ts",
     "smoke:pesquisa-enps": "tsx scripts/smoke-pesquisa-enps.ts",
     "smoke:pesquisa-onboarding": "tsx scripts/smoke-pesquisa-onboarding.ts",
     "smoke:regua-cobranca": "tsx scripts/smoke-regua-cobranca.ts",

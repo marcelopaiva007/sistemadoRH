@@ -129,6 +129,7 @@ export async function carregarBaseDaArea(empresaIdDaRota: string, escopo: string
         dataDesligamento: true,
         motivoDesligamento: true,
         causaDesligamento: true,
+        regularizacaoHistoricaEm: true,
         supervisor: { select: { id: true, nome: true } },
         setor: { select: { nome: true } },
         posicao: { select: { nome: true } },
@@ -237,6 +238,7 @@ export async function carregarBaseDaArea(empresaIdDaRota: string, escopo: string
       saidaPorTransferencia: f.saidaPorTransferencia,
       entradaPorTransferencia: f.entradaPorTransferencia,
       temRetrato: f.retratoDesligamento !== null,
+      regularizadaHistorico: f.regularizacaoHistoricaEm !== null,
     };
   });
 

@@ -58,6 +58,8 @@ jobs:
       # nome do passo que fica vermelho já diz o que quebrou.
       - name: Regras de férias (CLT art. 130, 134, 137, 143)
         run: npx tsx scripts/test-ferias.ts
+      - name: Regularização dos desligamentos antigos (regras)
+        run: npx tsx scripts/test-regularizacao-desligamentos.ts
       - name: Risco de férias em dobro (CLT art. 134 e 137)
         run: npx tsx scripts/test-ferias-risco-dobra.ts
       - name: Regras da CLT de férias (art. 130, 133, 134, 135 e 145)
@@ -300,6 +302,8 @@ jobs:
         run: npx tsx scripts/test-alertas-resumo-mensal.ts
       - name: Relatório gerencial mensal (consultas no banco)
         run: npx tsx scripts/smoke-relatorio-gerencial.ts
+      - name: Regularização dos desligamentos antigos (banco)
+        run: npx tsx scripts/smoke-regularizacao-desligamentos.ts
       - name: Recrutamento (ATS)
         run: npx tsx scripts/smoke-ats.ts
       - name: Avaliação de desempenho

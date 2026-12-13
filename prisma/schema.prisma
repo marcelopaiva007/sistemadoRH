@@ -585,6 +585,14 @@ model Colaborador {
   // Obrigatória em desligamento novo (exceto transferência no grupo); nula no
   // histórico anterior a 11/2026, que o RH classifica pela lista de pendências.
   causaDesligamento          String?
+  // Regularização em lote do histórico (v1.223.0): desligamento anterior a
+  // 16/08/2026 cujos dados (causa, setor) não existem mais. Guarda o QUE foi
+  // feito na ficha (ex.: "setor deduzido pelo cargo Técnico de Campo: 12 de 14
+  // estão em Área Técnica; causa: sem registro") e quem fez — para ninguém
+  // confundir dedução com informação de época.
+  regularizacaoHistorica     String?
+  regularizacaoHistoricaEm   DateTime?
+  regularizacaoHistoricaPor  String?
   // Desligamento anterior ao sistema, sem como cobrar devolução de crachá,
   // notebook, EPI — nem entrevista de saída — de quem já saiu há tempo. A
   // dispensa tira a pessoa das pendências de checklist E de entrevista

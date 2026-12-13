@@ -7,7 +7,7 @@ import {
   ESCOLARIDADES,
   ESTADOS_CIVIS,
   MOTIVOS_DESLIGAMENTO,
-  CAUSAS_DESLIGAMENTO,
+  opcoesDeCausa,
   TIPOS_CONTRATO,
 } from "@/lib/constants-dp";
 import { Campo, CampoCep, CampoData, CampoSelect, CampoTexto, FormularioAction } from "./campos";
@@ -287,7 +287,7 @@ export function FichaBlocos({
           <CampoSelect
             name="causaDesligamento"
             label="Causa da saída"
-            opcoes={CAUSAS_DESLIGAMENTO}
+            opcoes={opcoesDeCausa(c.causaDesligamento)}
             defaultValue={c.causaDesligamento}
           />
         </div>
