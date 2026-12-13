@@ -18,13 +18,14 @@
 //
 // Recuperar um mês mais antigo: GET /api/cron/foto-mensal?secret=...&mes=AAAA-MM
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { capturarFotoMensal, ehCompetencia } from "@/lib/foto-mensal";
 import { origemAutorizacao } from "@/lib/cron-horario";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -63,3 +64,6 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("foto-mensal", executar);

@@ -10,13 +10,14 @@
 // Auth: Vercel Cron envia "Authorization: Bearer $CRON_SECRET"; para disparo
 // manual/diagnóstico aceita ?secret=$CRON_SECRET.
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { rodadaEnvioAutomatico, LIMITE_DIARIO_ENVIOS } from "@/lib/convites";
 import { deveRodarAgora, origemAutorizacao } from "@/lib/cron-horario";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -44,3 +45,6 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("enviar-convites", executar);

@@ -60,6 +60,8 @@ jobs:
         run: npx tsx scripts/test-ferias.ts
       - name: Regularização dos desligamentos antigos (regras)
         run: npx tsx scripts/test-regularizacao-desligamentos.ts
+      - name: Rotinas automáticas (catálogo × vercel.json × rotas)
+        run: npx tsx scripts/test-rotinas.ts
       - name: Risco de férias em dobro (CLT art. 134 e 137)
         run: npx tsx scripts/test-ferias-risco-dobra.ts
       - name: Regras da CLT de férias (art. 130, 133, 134, 135 e 145)
@@ -304,6 +306,8 @@ jobs:
         run: npx tsx scripts/smoke-relatorio-gerencial.ts
       - name: Regularização dos desligamentos antigos (banco)
         run: npx tsx scripts/smoke-regularizacao-desligamentos.ts
+      - name: Registro das rotinas automáticas (banco)
+        run: npx tsx scripts/smoke-rotinas-registro.ts
       - name: Recrutamento (ATS)
         run: npx tsx scripts/smoke-ats.ts
       - name: Avaliação de desempenho

@@ -4,6 +4,7 @@
 // gambiarra de propósito até evoluirmos o modelo.
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { prisma } from "@/lib/prisma";
 import { sendTelegramMessage } from "@/lib/telegram";
 import { sendEmail } from "@/lib/email";
@@ -23,7 +24,7 @@ function contarLembretes(erro: string | null): number {
   return match ? Number(match[1]) : 0;
 }
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -157,3 +158,6 @@ export async function GET(req: NextRequest) {
     ignorados,
   });
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("lembrete-pesquisa", executar);

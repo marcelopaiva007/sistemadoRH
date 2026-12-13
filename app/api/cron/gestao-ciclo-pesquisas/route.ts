@@ -6,6 +6,7 @@
 // `?secret=` na URL foi removido em 27/08/2026 (vazava o segredo em
 // log/Referer).
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { executarGestaoCiclo } from "@/lib/pesquisa-ciclo";
 import { executarCicloEnps } from "@/lib/pesquisa-enps";
 import { executarCicloOnboarding } from "@/lib/pesquisa-onboarding";
@@ -25,7 +26,7 @@ function isAuthorized(req: NextRequest): boolean {
   return segredoConfere(req.headers.get("authorization"), `Bearer ${secret}`);
 }
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -70,3 +71,6 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("gestao-ciclo-pesquisas", executar);

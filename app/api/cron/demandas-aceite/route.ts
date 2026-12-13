@@ -9,13 +9,14 @@
 // Auth: mesmo padrão dos outros crons de Delegações — só Bearer $CRON_SECRET.
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { origemAutorizacao } from "@/lib/cron-horario";
 import { demandasComAceitePendente, cobrarAceite } from "@/lib/delegacoes/cobranca-aceite";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   if (!origemAutorizacao(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -37,3 +38,6 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ ok: true, pendentes: pendentes.length, ...resultado });
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("demandas-aceite", executar);

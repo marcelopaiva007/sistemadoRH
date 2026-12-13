@@ -3,13 +3,14 @@
 // COLABORADOR para responder pesquisa.
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { executarCobrancaPendenciasRH } from "@/lib/cobranca-rh-pendencias";
 import { deveRodarAgora, origemAutorizacao } from "@/lib/cron-horario";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -25,3 +26,6 @@ export async function GET(req: NextRequest) {
   const resultado = await executarCobrancaPendenciasRH();
   return NextResponse.json({ ok: true, ...resultado });
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("cobranca-rh-pendencias", executar);
