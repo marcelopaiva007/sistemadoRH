@@ -2,10 +2,9 @@
 // o banco de verdade. Em transação com rollback proposital: marca/empresa/
 // setor/colaboradores/pesquisa próprios do teste. Nada fica gravado.
 //
-// SMTP não configurado neste ambiente é esperado: os asserts checam a
-// DETECÇÃO (quantos `avaliados`), não o envio de e-mail em si — `erros` sobe
-// quando há destinatário com e-mail e SMTP não está configurado, o que é
-// diferente de "não detectou".
+// Os asserts checam a DETECÇÃO (quantos `avaliados`). Desde a v1.220.0 as
+// checagens não enviam e-mail — o envio é o resumo mensal
+// (lib/alertas-resumo-mensal.ts, testado em scripts/test-alertas-resumo-mensal.ts).
 //
 //   npx tsx scripts/smoke-alertas-rh.ts
 import "dotenv/config";
