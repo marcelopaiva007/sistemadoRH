@@ -119,7 +119,7 @@ const pl = (titulo: string, resp: string, status: string, prazo: Date, concluido
 const cob = avaliarEntregas(
   [
     pl("Reunião de gerentes", "Diretoria", "CONCLUIDO", prazoNov, d(2026, 12, 9)),
-    pl("Conversa com Rogério", "Diretoria + Rogério", "ABERTO", prazoNov, null),
+    { ...pl("Conversa com Rogério", "Diretoria + Rogério", "ABERTO", prazoNov, null), motivoAtraso: "Rogério de férias" },
     pl("Revisar integração", "RH + Rogério", "ABERTO", prazoNov, null),
     pl("Férias vencidas", "RH + gestores", "CONCLUIDO", prazoNov, d(2026, 12, 20)),
     pl("Plano antigo", "RH", "ABERTO", d(2026, 11, 5), null, "2026-10"),
@@ -133,13 +133,20 @@ ok(cob.entreguesNoPrazo === 1 && cob.naoEntregues === 3, `1 no prazo, 3 não ent
 ok(cob.antigasAtrasadas.length === 1 && cob.antigasAtrasadas[0].titulo === "Plano antigo", "ação antiga ainda aberta volta à cobrança; a antiga entregue não");
 ok(cob.acoes[0].situacao === "ATRASADA", "não entregues aparecem primeiro");
 ok(cob.porResponsavel[0].atrasadas >= 1, "placar começa por quem mais deve");
+const dir = cob.porResponsavel.find((r) => r.responsavel === "Diretoria")!;
+const rogerio = cob.porResponsavel.find((r) => r.responsavel === "Diretoria + Rogério")!;
+ok(dir.pctNoPrazo === 100 && !dir.conversaIndividual, "quem entregou tudo no prazo: 100%, sem conversa");
+ok(rogerio.pctNoPrazo === 0 && rogerio.conversaIndividual, "quem não entregou: 0%, vai para conversa individual");
+ok(cob.reconhecimento.includes("Diretoria") && !cob.reconhecimento.includes("Diretoria + Rogério"), "reconhecimento só para quem entregou tudo no prazo");
+ok(cob.pctTimeNoPrazo !== null && Math.round(cob.pctTimeNoPrazo) === 20, `time: 1 de 5 vencidas no prazo = 20% (${cob.pctTimeNoPrazo})`);
 ok(avaliarEntregas([], "2026-11", HOJE_REL) === null, "sem plano anterior, sem cobrança");
 ok(chaveOrigemDaAcao("2026-12", ["b", "a"], "x") === chaveOrigemDaAcao("2026-12", ["a", "b"], "x"), "chave do escopo não depende da ordem");
 
 const plano = planoDeAcao({ ...base, cobranca: cob }, new Date(Date.UTC(2027, 0, 1)));
 ok(plano[0].chave === "cobrar-atrasadas" && plano[0].acao.includes("Diretoria + Rogério"), "1ª ação: cobrar quem não entregou, com nome");
 ok(pontosDeAtencao({ ...base, cobranca: cob })[0].startsWith("Plano de ação cobrado: 3 ações não foram entregues"), "1º ponto de atenção: quem não entregou");
-ok(plano[1].responsavel === "Diretoria" && plano[1].prazo === "até 08/01/2027", `2ª ação: reunião de gerentes em 7 dias (${plano[1].prazo})`);
+const reuniao = plano.find((x) => x.chave === "reuniao-gerentes")!;
+ok(reuniao.responsavel === "Diretoria" && reuniao.prazo === "até 08/01/2027", `reunião de gerentes em 7 dias (${reuniao.prazo})`);
 ok(plano.some((x) => x.acao.startsWith("Conversa individual com Rogério")), "ação individual com o gestor acima do limite");
 ok(plano.some((x) => x.acao.includes("30, 60 e 90 dias")), "ação de contratação errada");
 ok(plano.some((x) => x.acao.includes("férias vencidas") && x.prazo === "até 16/01/2027"), "ação de férias vencidas em 15 dias");
@@ -154,6 +161,9 @@ const comPainel = montarResumo("Marcelo", grupos.get("diretor@exemplo.com")!.ite
 ok(comPainel.assunto.startsWith("[RH] Relatório gerencial de RH — dezembro/2026"), `assunto gerencial: ${comPainel.assunto}`);
 ok(comPainel.html.indexOf("Cobrança do plano de ação de novembro/2026") < comPainel.html.indexOf("Plano de ação sugerido"), "cobrança do plano anterior antes do plano novo");
 ok(comPainel.html.includes("NÃO ENTREGUE — prazo vencido") && comPainel.html.includes("plano de outubro/2026"), "mostra quem não entregou e a ação antiga");
+ok(comPainel.html.includes("motivo do atraso: Rogério de férias") && comPainel.html.includes("sem motivo informado"), "mostra o motivo do atraso (ou a falta dele)");
+ok(comPainel.html.includes("Para a reunião geral") && comPainel.html.includes("Conversa individual"), "versão da reunião geral e marca de conversa individual");
+ok(plano.filter((x) => x.chave === "conversas-individuais").length === 1 && plano.some((x) => x.acao.includes("Diretoria + Rogério (0%)")), "uma ação só de conversas individuais, com os nomes abaixo de 70%");
 ok(comPainel.html.indexOf("Pontos de atenção") < comPainel.html.indexOf("Alertas em aberto hoje"), "panorama antes dos alertas");
 ok(comPainel.html.indexOf("Pontos de atenção") < comPainel.html.indexOf("Plano de ação sugerido") && comPainel.html.indexOf("Plano de ação sugerido") < comPainel.html.indexOf("Meta de desligamento"), "plano de ação logo depois dos pontos de atenção");
 if (process.env.SALVAR_EXEMPLO) writeFileSync(process.env.SALVAR_EXEMPLO, comPainel.html);

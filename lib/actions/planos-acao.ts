@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireEmpresaAccess } from "@/lib/rh-auth-guard";
+import { empresasVisiveis, requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { registrarAuditoria } from "@/lib/audit";
 import { dataDoFormulario, formatarData } from "@/lib/datas";
 import { STATUS_PLANO_ACAO } from "@/lib/constants-rh";
@@ -78,12 +78,16 @@ export async function atualizarStatusPlanoAcao(
   status: string,
   motivo?: string,
 ): Promise<ActionResult> {
-  await requireEmpresaAccess(empresaId);
+  const usuario = await requireEmpresaAccess(empresaId);
   if (!VALORES_STATUS.includes(status as (typeof VALORES_STATUS)[number])) {
     return { ok: false, error: "Status inválido." };
   }
 
-  const plano = await prisma.planoAcao.findFirst({ where: { id, empresaId }, select: { titulo: true } });
+  // A tela lista os planos de TODO o escopo do usuário (não só do CNPJ da
+  // rota) — os do relatório gerencial, por exemplo, ficam num CNPJ só do
+  // grupo. Por isso o plano vale se for de qualquer CNPJ que o usuário
+  // enxerga; fora disso, "não encontrado".
+  const plano = await planoVisivel(usuario, id);
   if (!plano) return { ok: false, error: "Plano de ação não encontrado." };
 
   await prisma.planoAcao.update({
@@ -96,13 +100,53 @@ export async function atualizarStatusPlanoAcao(
   });
 
   await registrarAuditoria({
-    empresaId,
+    empresaId: plano.empresaId,
     acao: "ATUALIZAR",
     entidade: "PlanoAcao",
     entidadeId: id,
     resumo: `Plano de ação "${plano.titulo}" marcado como ${status}.`,
   });
 
+  revalidatePath(`/rh/${empresaId}/planos-acao`);
+  return { ok: true };
+}
+
+async function planoVisivel(usuario: Awaited<ReturnType<typeof requireEmpresaAccess>>, id: string) {
+  const visiveis = await empresasVisiveis(usuario);
+  return prisma.planoAcao.findFirst({
+    where: { id, empresaId: { in: visiveis } },
+    select: { titulo: true, empresaId: true, status: true },
+  });
+}
+
+/**
+ * Motivo do atraso (v1.222.0): o responsável explica por que a ação passou do
+ * prazo — o relatório gerencial mostra o motivo ao lado do atraso na cobrança
+ * do mês seguinte. Só para ação aberta; concluir ou cancelar não apaga o que
+ * foi escrito.
+ */
+export async function informarMotivoAtraso(empresaId: string, id: string, motivo: string): Promise<ActionResult> {
+  const usuario = await requireEmpresaAccess(empresaId);
+  const texto = motivo.trim().slice(0, 500);
+  if (texto.length < 5) return { ok: false, error: "Escreva o motivo do atraso." };
+
+  const plano = await planoVisivel(usuario, id);
+  if (!plano) return { ok: false, error: "Plano de ação não encontrado." };
+  if (plano.status === "CONCLUIDO" || plano.status === "CANCELADO") {
+    return { ok: false, error: "A ação já foi encerrada." };
+  }
+
+  await prisma.planoAcao.update({
+    where: { id },
+    data: { motivoAtraso: texto, motivoAtrasoEm: new Date(), motivoAtrasoPor: usuario.name ?? null },
+  });
+  await registrarAuditoria({
+    empresaId: plano.empresaId,
+    acao: "ATUALIZAR",
+    entidade: "PlanoAcao",
+    entidadeId: id,
+    resumo: `Motivo do atraso informado no plano "${plano.titulo}".`,
+  });
   revalidatePath(`/rh/${empresaId}/planos-acao`);
   return { ok: true };
 }

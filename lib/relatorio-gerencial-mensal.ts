@@ -152,6 +152,8 @@ export type PlanoParaCobranca = {
   status: string;
   concluidoEm: Date | null;
   motivoDecisao: string | null;
+  /** O que o responsável escreveu na tela sobre o atraso. */
+  motivoAtraso?: string | null;
   /** Competência do relatório que gerou a ação ("2026-12"). */
   competencia: string;
 };
@@ -164,6 +166,7 @@ export type LinhaCobranca = {
   diasDeAtraso: number;
   competencia: string;
   motivo: string | null;
+  motivoAtraso: string | null;
 };
 
 export type PlacarDeResponsavel = {
@@ -173,7 +176,14 @@ export type PlacarDeResponsavel = {
   atrasadas: number;
   emDia: number;
   canceladas: number;
+  /** % entregue no prazo sobre as ações que já tinham de estar prontas (no prazo + com atraso + não entregues). null = nenhuma vencida ainda. */
+  pctNoPrazo: number | null;
+  /** Abaixo do mínimo: vai para conversa individual com a diretoria. */
+  conversaIndividual: boolean;
 };
+
+/** Abaixo disto de entrega no prazo, o responsável vai para conversa individual (combinado com o CEO em 13/12/2026). */
+export const PCT_MINIMO_NO_PRAZO = 70;
 
 export type Cobranca = {
   /** Rótulo do mês do plano cobrado ("dezembro/2026"). */
@@ -185,6 +195,10 @@ export type Cobranca = {
   total: number;
   entreguesNoPrazo: number;
   naoEntregues: number;
+  /** % do time no prazo (para a reunião geral — sem nomes de quem atrasou). */
+  pctTimeNoPrazo: number | null;
+  /** Quem entregou tudo o que vencia, no prazo — o reconhecimento da reunião geral. */
+  reconhecimento: string[];
 };
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -237,6 +251,10 @@ export function pontosDeAtencao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAc
   if (cb && cb.naoEntregues > 0) {
     const nomes = cb.porResponsavel.filter((r) => r.atrasadas > 0).map((r) => `${r.responsavel} (${r.atrasadas})`).join(", ");
     pts.push(`Plano de ação cobrado: ${cb.naoEntregues} ${cb.naoEntregues === 1 ? "ação não foi entregue" : "ações não foram entregues"} no prazo — ${nomes}.`);
+  }
+  const conversa = cb?.porResponsavel.filter((r) => r.conversaIndividual) ?? [];
+  if (conversa.length) {
+    pts.push(`Abaixo de ${PCT_MINIMO_NO_PRAZO}% de entrega no prazo (conversa individual): ${conversa.map((r) => `${r.responsavel} (${pct(r.pctNoPrazo!)})`).join(", ")}.`);
   }
   const anoTxt = pl.emAndamento ? `em ${pl.ano} (até agora)` : `em ${pl.ano}`;
   if (pl.faixa === "vermelho") {
@@ -298,7 +316,16 @@ export function planoDeAcao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" 
 
   if (p.cobranca && p.cobranca.naoEntregues > 0) {
     const nomes = p.cobranca.porResponsavel.filter((r) => r.atrasadas > 0).map((r) => r.responsavel).join(", ");
-    add("cobrar-atrasadas", `Cobrar as ${p.cobranca.naoEntregues} ações do plano anterior que não foram entregues (${nomes}): nova data ou cancelamento com motivo, na tela de Planos de ação.`, "Diretoria", 5);
+    add("cobrar-atrasadas", `Cobrar as ${p.cobranca.naoEntregues} ações do plano anterior que não foram entregues (${nomes}): motivo do atraso e nova data, ou cancelamento com motivo, na tela de Planos de ação.`, "Diretoria", 5);
+  }
+  const abaixo = p.cobranca?.porResponsavel.filter((x) => x.conversaIndividual) ?? [];
+  if (abaixo.length) {
+    add(
+      "conversas-individuais",
+      `Conversa individual com quem ficou abaixo de ${PCT_MINIMO_NO_PRAZO}% de entrega no prazo: ${abaixo.map((r) => `${r.responsavel} (${pct(r.pctNoPrazo!)})`).join(", ")}. Entender os motivos e combinar o que muda.`,
+      "Diretoria",
+      10,
+    );
   }
   if (pl.faixa !== "verde") {
     add("reuniao-gerentes", `Reunião de gerentes para apresentar o placar de desligamento (${pct(pl.realizadoPct)} contra meta de ${pct(p.metaPct)}) e o custo do ano; cada gestor do ranking traz o plano de retenção da própria equipe.`, "Diretoria", 7);
@@ -389,6 +416,7 @@ export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada:
       diasDeAtraso,
       competencia: p.competencia,
       motivo: p.motivoDecisao,
+      motivoAtraso: p.motivoAtraso ?? null,
     };
   };
   const doMes = planos.filter((p) => p.competencia === competenciaCobrada).map(linha);
@@ -401,7 +429,9 @@ export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada:
 
   const placar = new Map<string, PlacarDeResponsavel>();
   for (const l of [...doMes, ...antigasAtrasadas]) {
-    const r = placar.get(l.responsavel) ?? { responsavel: l.responsavel, noPrazo: 0, comAtraso: 0, atrasadas: 0, emDia: 0, canceladas: 0 };
+    const r = placar.get(l.responsavel) ?? {
+      responsavel: l.responsavel, noPrazo: 0, comAtraso: 0, atrasadas: 0, emDia: 0, canceladas: 0, pctNoPrazo: null, conversaIndividual: false,
+    };
     if (l.situacao === "NO_PRAZO") r.noPrazo++;
     else if (l.situacao === "COM_ATRASO") r.comAtraso++;
     else if (l.situacao === "ATRASADA") r.atrasadas++;
@@ -409,6 +439,14 @@ export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada:
     else r.canceladas++;
     placar.set(l.responsavel, r);
   }
+  for (const r of placar.values()) {
+    const devidas = r.noPrazo + r.comAtraso + r.atrasadas;
+    r.pctNoPrazo = devidas > 0 ? (r.noPrazo / devidas) * 100 : null;
+    r.conversaIndividual = r.pctNoPrazo !== null && r.pctNoPrazo < PCT_MINIMO_NO_PRAZO;
+  }
+  const todosNoPlacar = [...placar.values()];
+  const devidasTime = todosNoPlacar.reduce((s, r) => s + r.noPrazo + r.comAtraso + r.atrasadas, 0);
+  const noPrazoTime = todosNoPlacar.reduce((s, r) => s + r.noPrazo, 0);
   const ordem: Record<SituacaoEntrega, number> = { ATRASADA: 0, COM_ATRASO: 1, EM_DIA: 2, CANCELADA: 3, NO_PRAZO: 4 };
   return {
     planoDe: rotuloDaCompetencia(competenciaCobrada),
@@ -418,6 +456,11 @@ export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada:
     total: doMes.length,
     entreguesNoPrazo: doMes.filter((l) => l.situacao === "NO_PRAZO").length,
     naoEntregues: doMes.filter((l) => l.situacao === "ATRASADA").length + antigasAtrasadas.length,
+    pctTimeNoPrazo: devidasTime > 0 ? (noPrazoTime / devidasTime) * 100 : null,
+    reconhecimento: todosNoPlacar
+      .filter((r) => r.pctNoPrazo === 100)
+      .map((r) => r.responsavel)
+      .sort((a, b) => a.localeCompare(b, "pt-BR")),
   };
 }
 
@@ -426,7 +469,7 @@ async function carregarCobranca(escopo: string[], mesRef: Periodo, hoje: Date): 
   const marca = `:${chaveDoEscopo(escopo)}:`;
   const planos = await prisma.planoAcao.findMany({
     where: { origem: ORIGEM_RELATORIO_MENSAL, chaveOrigem: { contains: marca } },
-    select: { titulo: true, responsavelNome: true, prazo: true, status: true, concluidoEm: true, motivoDecisao: true, chaveOrigem: true },
+    select: { titulo: true, responsavelNome: true, prazo: true, status: true, concluidoEm: true, motivoDecisao: true, motivoAtraso: true, chaveOrigem: true },
   });
   const atual = competenciaDe(mesRef);
   const anterior = competenciaDe(periodoDoMes(new Date(Date.UTC(mesRef.inicio.getUTCFullYear(), mesRef.inicio.getUTCMonth() - 1, 1))));
@@ -608,8 +651,17 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
     h.push(`<p style="margin:4px 0;font-size:13px">${cb.entreguesNoPrazo} de ${cb.total} ações entregues no prazo · <strong style="color:${cb.naoEntregues ? "#c53030" : "#1b7f3b"}">${cb.naoEntregues} não entregues</strong></p>`);
     h.push(
       tabela(
-        ["Responsável", "No prazo", "Com atraso", "Não entregues", "Em andamento", "Canceladas"],
-        cb.porResponsavel.map((r) => [r.responsavel, String(r.noPrazo), String(r.comAtraso), String(r.atrasadas), String(r.emDia), String(r.canceladas)]),
+        ["Responsável", "% no prazo", "No prazo", "Com atraso", "Não entregues", "Em andamento", "Canceladas", ""],
+        cb.porResponsavel.map((r) => [
+          r.responsavel,
+          r.pctNoPrazo === null ? "—" : pct(r.pctNoPrazo),
+          String(r.noPrazo),
+          String(r.comAtraso),
+          String(r.atrasadas),
+          String(r.emDia),
+          String(r.canceladas),
+          r.conversaIndividual ? "Conversa individual" : "",
+        ]),
       ),
     );
     const todas = [...cb.acoes, ...cb.antigasAtrasadas];
@@ -620,14 +672,18 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
           l.titulo,
           l.responsavel,
           l.prazo,
-          `${ROTULO_SITUACAO[l.situacao]}${l.diasDeAtraso ? ` (${l.diasDeAtraso} dias)` : ""}${l.motivo ? ` — ${l.motivo}` : ""}${cb.antigasAtrasadas.includes(l) ? ` · plano de ${rotuloDaCompetencia(l.competencia)}` : ""}`,
+          `${ROTULO_SITUACAO[l.situacao]}${l.diasDeAtraso ? ` (${l.diasDeAtraso} dias)` : ""}${l.motivo ? ` — ${l.motivo}` : ""}${l.motivoAtraso ? ` — motivo do atraso: ${l.motivoAtraso}` : l.situacao === "ATRASADA" ? " — sem motivo informado" : ""}${cb.antigasAtrasadas.includes(l) ? ` · plano de ${rotuloDaCompetencia(l.competencia)}` : ""}`,
         ]),
       ),
+    );
+    h.push(
+      `<div style="background:#eef6ff;border-left:4px solid #2b6cb0;padding:8px 12px;margin:8px 0;font-size:13px"><strong>Para a reunião geral</strong> (sem expor quem atrasou — a cobrança individual é em conversa a dois):<br>Time: ${cb.pctTimeNoPrazo === null ? "nenhuma ação vencida ainda" : `${pct(cb.pctTimeNoPrazo)} das ações entregues no prazo`}.${cb.reconhecimento.length ? `<br>Reconhecimento — entregaram tudo no prazo: <strong>${escapar(cb.reconhecimento.join(", "))}</strong>.` : ""}</div>`,
     );
     t.push(
       "",
       `COBRANÇA DO PLANO DE ${cb.planoDe.toUpperCase()}: ${cb.entreguesNoPrazo}/${cb.total} no prazo, ${cb.naoEntregues} não entregues`,
-      ...cb.porResponsavel.map((r) => `- ${r.responsavel}: ${r.noPrazo} no prazo, ${r.comAtraso} com atraso, ${r.atrasadas} não entregues, ${r.emDia} em andamento`),
+      ...cb.porResponsavel.map((r) => `- ${r.responsavel}: ${r.pctNoPrazo === null ? "—" : pct(r.pctNoPrazo)} no prazo (${r.noPrazo} no prazo, ${r.comAtraso} com atraso, ${r.atrasadas} não entregues, ${r.emDia} em andamento)${r.conversaIndividual ? " — CONVERSA INDIVIDUAL" : ""}`),
+      `Reunião geral: time ${cb.pctTimeNoPrazo === null ? "—" : pct(cb.pctTimeNoPrazo)} no prazo${cb.reconhecimento.length ? `; reconhecimento: ${cb.reconhecimento.join(", ")}` : ""}`,
       ...todas.map((l) => `  · ${l.titulo} — ${l.responsavel} — ${ROTULO_SITUACAO[l.situacao]}${l.diasDeAtraso ? ` (${l.diasDeAtraso} dias)` : ""}`),
     );
   }

@@ -2346,6 +2346,12 @@ model PlanoAcao {
   // a mesma ação duas vezes (RELATORIO_MENSAL:<competência>:<escopo>:<ação>).
   origem          String?
   chaveOrigem     String?   @unique
+  // Por que a ação atrasou, escrito pelo responsável na tela (v1.222.0). O
+  // relatório do mês seguinte mostra o motivo ao lado do atraso: às vezes o
+  // gestor dependia de outra área, e a cobrança precisa saber disso.
+  motivoAtraso    String?
+  motivoAtrasoEm  DateTime?
+  motivoAtrasoPor String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

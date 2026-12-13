@@ -41,12 +41,18 @@ async function planoGravadoECobrado() {
       where: { empresaId: empresa.id, titulo: "Ação entregue" },
       data: { status: "CONCLUIDO", concluidoEm: new Date(Date.UTC(2026, 11, 9)) },
     });
+    await prisma.planoAcao.updateMany({
+      where: { empresaId: empresa.id, titulo: "Ação esquecida" },
+      data: { motivoAtraso: "Dependia de outra área", motivoAtrasoEm: new Date() },
+    });
     // Relatório de dezembro (enviado em janeiro) cobra o plano de novembro.
     const dez = await montarPanorama(escopo, new Date(Date.UTC(2027, 0, 2)));
     const cb = dez?.cobranca;
     ok(cb?.planoDe === "novembro/2026" && cb.total === 2, "relatório seguinte cobra o plano de novembro");
     ok(cb?.entreguesNoPrazo === 1 && cb?.naoEntregues === 1, "1 entregue no prazo, 1 não entregue");
     ok(cb?.porResponsavel[0]?.responsavel === "Gestor X" && cb.porResponsavel[0].atrasadas === 1, "nomeia quem não entregou");
+    ok(cb?.porResponsavel[0]?.conversaIndividual === true && cb?.reconhecimento.includes("Diretoria") === true, "Gestor X vai para conversa individual; Diretoria no reconhecimento");
+    ok(cb?.acoes.find((l) => l.responsavel === "Gestor X")?.motivoAtraso === "Dependia de outra área", "traz o motivo do atraso gravado na tela");
   } finally {
     await prisma.planoAcao.deleteMany({ where: { empresaId: empresa.id } });
     await prisma.empresa.delete({ where: { id: empresa.id } });
