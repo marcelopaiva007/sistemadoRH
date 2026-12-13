@@ -296,6 +296,10 @@ jobs:
         run: npx tsx scripts/smoke-regras-marcas.ts
       - name: Alertas de RH
         run: npx tsx scripts/smoke-alertas-rh.ts
+      - name: Resumo mensal de alertas (montagem do e-mail)
+        run: npx tsx scripts/test-alertas-resumo-mensal.ts
+      - name: Relatório gerencial mensal (consultas no banco)
+        run: npx tsx scripts/smoke-relatorio-gerencial.ts
       - name: Recrutamento (ATS)
         run: npx tsx scripts/smoke-ats.ts
       - name: Avaliação de desempenho

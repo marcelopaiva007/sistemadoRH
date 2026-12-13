@@ -11,12 +11,35 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { verificarPlanosDeAcaoVencidos, verificarDesligamentosConcentrados, verificarTaxaRespostaBaixa, type ResultadoAlertas } from "@/lib/alertas";
-import { enviarResumoMensalDeAlertas } from "@/lib/alertas-resumo-mensal";
+import { enviarResumoMensalDeAlertas, type Dirigente } from "@/lib/alertas-resumo-mensal";
+import { prisma } from "@/lib/prisma";
+import { empresasVisiveis } from "@/lib/rh-auth-guard";
 import { coletarCandidatosDeAnomalias, registrarSinais } from "@/lib/sinais-registro";
 import { deveRodarAgora, origemAutorizacao } from "@/lib/cron-horario";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+// 300 s desde a v1.221.0: no início do mês esta rota também monta o relatório
+// gerencial (lib/relatorio-gerencial-mensal.ts), que carrega o quadro inteiro.
+export const maxDuration = 300;
+
+/**
+ * Quem recebe o relatório gerencial: ADMIN e DIRETORIA ativos, com e-mail e
+ * grupo, cada um com o escopo que o sistema dá a ele nas telas
+ * (`empresasVisiveis` — respeita diretoria presa a marcas).
+ */
+async function carregarDirigentes(): Promise<Dirigente[]> {
+  const usuarios = await prisma.user.findMany({
+    where: { role: { in: ["ADMIN", "DIRETORIA"] }, ativo: true, email: { not: null }, grupoId: { not: null } },
+    select: { id: true, nome: true, email: true, role: true },
+  });
+  return Promise.all(
+    usuarios.map(async (u) => ({
+      email: u.email!,
+      nome: u.nome,
+      escopo: await empresasVisiveis({ id: u.id, role: u.role, empresas: [] }),
+    })),
+  );
+}
 
 // O JSON de resposta é log de operação: os candidatos completos iriam
 // duplicados (já estão no banco) e com frase inteira — só as contagens dizem
@@ -52,7 +75,7 @@ export async function GET(req: NextRequest) {
 
   const resumoMensal = await enviarResumoMensalDeAlertas(
     [...desligamentos.itens, ...planosVencidos.itens, ...taxaResposta.itens],
-    { forcar: req.nextUrl.searchParams.get("resumo") === "agora" },
+    { forcar: req.nextUrl.searchParams.get("resumo") === "agora", carregarDirigentes },
   );
 
   return NextResponse.json({
