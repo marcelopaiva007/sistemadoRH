@@ -26,6 +26,23 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.222.0",
+    data: "13/12/2026",
+    horario: "11:30",
+    titulo: "Plano de ação no relatório gerencial, com cobrança de quem entregou",
+    itens: [
+      "O relatório gerencial mensal passa a trazer um plano de ação: o que fazer, quem é o responsável e até quando, gerado a partir dos problemas do mês (turnover acima da meta, gestor com muitas saídas, saídas a pedido, contratação errada, eNPS negativo, férias vencidas, pendências de prazo, sinais parados, saídas sem causa).",
+      "As ações entram sozinhas na tela Planos de ação, marcadas como vindas do relatório. O time marca lá o que concluiu (ou cancela com motivo).",
+      "No mês seguinte, o relatório abre com a cobrança: cada ação do plano anterior como entregue no prazo, entregue com atraso, em andamento, cancelada ou não entregue — e um placar por responsável, com o nome de quem deixou de entregar.",
+      "Ação de plano antigo que continua aberta e vencida volta à cobrança até ser resolvida.",
+      "Planos de ação: ação vencida ganha o botão \"Informar motivo do atraso\". O motivo aparece na tela e ao lado da cobrança no relatório — atraso sem motivo aparece como \"sem motivo informado\".",
+      "Placar por responsável com o % de entrega no prazo. Abaixo de 70%, o responsável é marcado para conversa individual com a diretoria, e a conversa entra no plano do mês.",
+      "Bloco \"Para a reunião geral\": só o % do time no prazo e o reconhecimento de quem entregou tudo no prazo — sem expor quem atrasou.",
+      "Planos de ação: as ações vindas do relatório ganham a marca \"Relatório mensal\", e o status passa a poder ser mudado de qualquer CNPJ que o usuário enxerga (antes, só do CNPJ aberto na tela).",
+      "Quem não entregou também vira o primeiro ponto de atenção e a primeira ação do plano novo.",
+    ],
+  },
+  {
     versao: "1.221.0",
     data: "13/12/2026",
     horario: "11:00",

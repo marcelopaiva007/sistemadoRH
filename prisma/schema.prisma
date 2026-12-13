@@ -2340,10 +2340,23 @@ model PlanoAcao {
   motivoDecisao   String?
   criadoPorId     String?
   criadoPorNome   String?
+  // De onde veio a ação quando não foi digitada na tela. "RELATORIO_MENSAL" =
+  // plano de ação sugerido pelo relatório gerencial do mês (v1.222.0), que o
+  // relatório do mês seguinte cobra por responsável. `chaveOrigem` evita gravar
+  // a mesma ação duas vezes (RELATORIO_MENSAL:<competência>:<escopo>:<ação>).
+  origem          String?
+  chaveOrigem     String?   @unique
+  // Por que a ação atrasou, escrito pelo responsável na tela (v1.222.0). O
+  // relatório do mês seguinte mostra o motivo ao lado do atraso: às vezes o
+  // gestor dependia de outra área, e a cobrança precisa saber disso.
+  motivoAtraso    String?
+  motivoAtrasoEm  DateTime?
+  motivoAtrasoPor String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   @@index([empresaId, status])
+  @@index([origem])
   @@index([pesquisaId])
   @@index([setorId, status])
   @@schema("rh")

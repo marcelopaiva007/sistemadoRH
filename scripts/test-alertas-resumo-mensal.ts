@@ -4,7 +4,7 @@
 //   npx tsx scripts/test-alertas-resumo-mensal.ts
 import { agruparPorDestinatario, montarResumo } from "../lib/alertas-resumo-mensal";
 import type { ItemAlerta } from "../lib/alertas";
-import { mesDeReferencia, pontosDeAtencao, renderizarPanorama, type Panorama } from "../lib/relatorio-gerencial-mensal";
+import { avaliarEntregas, chaveOrigemDaAcao, mesDeReferencia, planoDeAcao, pontosDeAtencao, renderizarPanorama, situacaoDaAcao, type Panorama, type PlanoParaCobranca } from "../lib/relatorio-gerencial-mensal";
 import { writeFileSync } from "node:fs";
 
 let falhas = 0;
@@ -77,7 +77,8 @@ const turn = (adm: number, desl: number, fim: number) => ({
   desligados: desl, admissoes: adm, saidasPorTransferencia: 0, entradasPorTransferencia: 0,
   headcountInicio: fim - adm + desl, headcountFim: fim, headcountMedio: fim, taxaPct: (desl / fim) * 100,
 });
-const base: Omit<Panorama, "pontosDeAtencao"> = {
+const base: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" | "cobranca"> = {
+  competencia: "2026-12",
   mesRotulo: "dezembro/2026", geradoEm: "01/01/2027", empresas: 6, quadroHoje: 410,
   mes: turn(12, 18, 410), mesAnterior: turn(15, 9, 416), mesAnteriorRotulo: "novembro/2026",
   placar: {
@@ -105,13 +106,66 @@ ok(pontos.some((x) => x.includes("a pedido")), "aponta maioria a pedido");
 ok(pontos.some((x) => x.includes("antes de 90 dias")), "aponta contratação errada");
 ok(pontos.some((x) => x.includes("eNPS negativo")), "aponta eNPS negativo");
 ok(pontos.some((x) => x.includes("férias vencidas")), "aponta férias vencidas");
-const painel: Panorama = { ...base, pontosDeAtencao: pontos };
+console.log("\nCobrança do plano anterior\n");
+const HOJE_REL = new Date(Date.UTC(2027, 0, 1, 12));
+const d = (a: number, m: number, dia: number) => new Date(Date.UTC(a, m - 1, dia));
+const prazoNov = d(2026, 12, 10);
+ok(situacaoDaAcao({ status: "CONCLUIDO", prazo: prazoNov, concluidoEm: new Date(Date.UTC(2026, 11, 10, 22)) }, HOJE_REL).situacao === "NO_PRAZO", "concluída no próprio dia do prazo conta no prazo");
+ok(situacaoDaAcao({ status: "CONCLUIDO", prazo: prazoNov, concluidoEm: d(2026, 12, 14) }, HOJE_REL).diasDeAtraso === 4, "concluída 4 dias depois = com atraso de 4 dias");
+ok(situacaoDaAcao({ status: "ABERTO", prazo: prazoNov, concluidoEm: null }, HOJE_REL).situacao === "ATRASADA", "aberta com prazo vencido = não entregue");
+ok(situacaoDaAcao({ status: "EM_ANDAMENTO", prazo: d(2027, 1, 20), concluidoEm: null }, HOJE_REL).situacao === "EM_DIA", "aberta no prazo = em andamento");
+const pl = (titulo: string, resp: string, status: string, prazo: Date, concluidoEm: Date | null, competencia = "2026-11"): PlanoParaCobranca =>
+  ({ titulo, responsavelNome: resp, prazo, status, concluidoEm, motivoDecisao: null, competencia });
+const cob = avaliarEntregas(
+  [
+    pl("Reunião de gerentes", "Diretoria", "CONCLUIDO", prazoNov, d(2026, 12, 9)),
+    { ...pl("Conversa com Rogério", "Diretoria + Rogério", "ABERTO", prazoNov, null), motivoAtraso: "Rogério de férias" },
+    pl("Revisar integração", "RH + Rogério", "ABERTO", prazoNov, null),
+    pl("Férias vencidas", "RH + gestores", "CONCLUIDO", prazoNov, d(2026, 12, 20)),
+    pl("Plano antigo", "RH", "ABERTO", d(2026, 11, 5), null, "2026-10"),
+    pl("Antigo entregue", "RH", "CONCLUIDO", d(2026, 11, 5), d(2026, 11, 1), "2026-10"),
+  ],
+  "2026-11",
+  HOJE_REL,
+)!;
+ok(cob.planoDe === "novembro/2026" && cob.total === 4, "cobra as 4 ações do plano de novembro");
+ok(cob.entreguesNoPrazo === 1 && cob.naoEntregues === 3, `1 no prazo, 3 não entregues (2 do mês + 1 antiga) — ${cob.naoEntregues}`);
+ok(cob.antigasAtrasadas.length === 1 && cob.antigasAtrasadas[0].titulo === "Plano antigo", "ação antiga ainda aberta volta à cobrança; a antiga entregue não");
+ok(cob.acoes[0].situacao === "ATRASADA", "não entregues aparecem primeiro");
+ok(cob.porResponsavel[0].atrasadas >= 1, "placar começa por quem mais deve");
+const dir = cob.porResponsavel.find((r) => r.responsavel === "Diretoria")!;
+const rogerio = cob.porResponsavel.find((r) => r.responsavel === "Diretoria + Rogério")!;
+ok(dir.pctNoPrazo === 100 && !dir.conversaIndividual, "quem entregou tudo no prazo: 100%, sem conversa");
+ok(rogerio.pctNoPrazo === 0 && rogerio.conversaIndividual, "quem não entregou: 0%, vai para conversa individual");
+ok(cob.reconhecimento.includes("Diretoria") && !cob.reconhecimento.includes("Diretoria + Rogério"), "reconhecimento só para quem entregou tudo no prazo");
+ok(cob.pctTimeNoPrazo !== null && Math.round(cob.pctTimeNoPrazo) === 20, `time: 1 de 5 vencidas no prazo = 20% (${cob.pctTimeNoPrazo})`);
+ok(avaliarEntregas([], "2026-11", HOJE_REL) === null, "sem plano anterior, sem cobrança");
+ok(chaveOrigemDaAcao("2026-12", ["b", "a"], "x") === chaveOrigemDaAcao("2026-12", ["a", "b"], "x"), "chave do escopo não depende da ordem");
+
+const plano = planoDeAcao({ ...base, cobranca: cob }, new Date(Date.UTC(2027, 0, 1)));
+ok(plano[0].chave === "cobrar-atrasadas" && plano[0].acao.includes("Diretoria + Rogério"), "1ª ação: cobrar quem não entregou, com nome");
+ok(pontosDeAtencao({ ...base, cobranca: cob })[0].startsWith("Plano de ação cobrado: 3 ações não foram entregues"), "1º ponto de atenção: quem não entregou");
+const reuniao = plano.find((x) => x.chave === "reuniao-gerentes")!;
+ok(reuniao.responsavel === "Diretoria" && reuniao.prazo === "até 08/01/2027", `reunião de gerentes em 7 dias (${reuniao.prazo})`);
+ok(plano.some((x) => x.acao.startsWith("Conversa individual com Rogério")), "ação individual com o gestor acima do limite");
+ok(plano.some((x) => x.acao.includes("30, 60 e 90 dias")), "ação de contratação errada");
+ok(plano.some((x) => x.acao.includes("férias vencidas") && x.prazo === "até 16/01/2027"), "ação de férias vencidas em 15 dias");
+ok(plano.some((x) => x.acao.includes("Central de Sinais")), "ação para os sinais parados");
+const verde = planoDeAcao({ ...base, placar: { ...base.placar, faixa: "verde" }, rankingGestores: [], pedidosNoMes: 0, contratacao12m: { ...base.contratacao12m, saidasAte90: 0 }, enps: { geral: null, pesquisas: 0 }, pendencias: [], sinais: { criticos: 0, altos: 0, atencao: 0, parados: 0 }, semCausaNoMes: 0 }, new Date());
+ok(verde.length === 0, "mês sem problema não gera ação");
+const painel: Panorama = { ...base, cobranca: cob, pontosDeAtencao: pontosDeAtencao({ ...base, cobranca: cob }), planoDeAcao: plano };
 const rp = renderizarPanorama(painel, "https://rh.exemplo.com/rh/emp1/desligamentos");
 ok(rp.html.includes("Quem saiu em dezembro/2026") && rp.html.includes("Rogério") && rp.html.includes("45 dias"), "lista quem saiu com gestor e tempo de casa");
 ok(rp.html.includes("Gestores com turnover acima da meta"), "ranking de gestores");
 const comPainel = montarResumo("Marcelo", grupos.get("diretor@exemplo.com")!.itens, 2027, 1, { dados: painel, ...rp });
 ok(comPainel.assunto.startsWith("[RH] Relatório gerencial de RH — dezembro/2026"), `assunto gerencial: ${comPainel.assunto}`);
+ok(comPainel.html.indexOf("Cobrança do plano de ação de novembro/2026") < comPainel.html.indexOf("Plano de ação sugerido"), "cobrança do plano anterior antes do plano novo");
+ok(comPainel.html.includes("NÃO ENTREGUE — prazo vencido") && comPainel.html.includes("plano de outubro/2026"), "mostra quem não entregou e a ação antiga");
+ok(comPainel.html.includes("motivo do atraso: Rogério de férias") && comPainel.html.includes("sem motivo informado"), "mostra o motivo do atraso (ou a falta dele)");
+ok(comPainel.html.includes("Para a reunião geral") && comPainel.html.includes("Conversa individual"), "versão da reunião geral e marca de conversa individual");
+ok(plano.filter((x) => x.chave === "conversas-individuais").length === 1 && plano.some((x) => x.acao.includes("Diretoria + Rogério (0%)")), "uma ação só de conversas individuais, com os nomes abaixo de 70%");
 ok(comPainel.html.indexOf("Pontos de atenção") < comPainel.html.indexOf("Alertas em aberto hoje"), "panorama antes dos alertas");
+ok(comPainel.html.indexOf("Pontos de atenção") < comPainel.html.indexOf("Plano de ação sugerido") && comPainel.html.indexOf("Plano de ação sugerido") < comPainel.html.indexOf("Meta de desligamento"), "plano de ação logo depois dos pontos de atenção");
 if (process.env.SALVAR_EXEMPLO) writeFileSync(process.env.SALVAR_EXEMPLO, comPainel.html);
 
 if (falhas) {

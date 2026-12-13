@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { criarPlanoAcao, atualizarStatusPlanoAcao } from "@/lib/actions/planos-acao";
+import { criarPlanoAcao, atualizarStatusPlanoAcao, informarMotivoAtraso } from "@/lib/actions/planos-acao";
 import { STATUS_PLANO_ACAO, statusPlanoAcaoLabel } from "@/lib/constants-rh";
 import { formatarData } from "@/lib/datas";
 import type { ActionResult } from "@/lib/constants";
@@ -37,6 +37,10 @@ type Plano = {
   status: string;
   concluidoEm: Date | null;
   dimensaoCodigo: string | null;
+  origem: string | null;
+  motivoAtraso: string | null;
+  motivoAtrasoEm: Date | null;
+  motivoAtrasoPor: string | null;
   setor: { nome: string } | null;
   pesquisa: { titulo: string } | null;
 };
@@ -152,7 +156,8 @@ export function PlanosAcaoView({
                       {plano.descricao && <div className="text-xs text-muted-foreground">{plano.descricao}</div>}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {plano.setor?.nome ?? plano.pesquisa?.titulo ?? "—"}
+                      {plano.origem === "RELATORIO_MENSAL" && <Badge variant="outline" className="mr-1">Relatório mensal</Badge>}
+                      {plano.setor?.nome ?? plano.pesquisa?.titulo ?? (plano.origem ? "" : "—")}
                       {plano.dimensaoCodigo && ` · ${plano.dimensaoCodigo}`}
                     </TableCell>
                     <TableCell className="text-sm">{plano.responsavelNome ?? "—"}</TableCell>
@@ -161,6 +166,14 @@ export function PlanosAcaoView({
                         {formatarData(plano.prazo)}
                         {vencido(plano) && " · vencido"}
                       </span>
+                      {plano.motivoAtraso && (
+                        <div className="mt-1 max-w-64 text-xs text-muted-foreground">
+                          Motivo do atraso: {plano.motivoAtraso}
+                          {plano.motivoAtrasoPor && ` — ${plano.motivoAtrasoPor}`}
+                          {plano.motivoAtrasoEm && `, ${formatarData(plano.motivoAtrasoEm)}`}
+                        </div>
+                      )}
+                      {vencido(plano) && <MotivoAtrasoDialog empresaId={empresaId} plano={plano} />}
                     </TableCell>
                     <TableCell>
                       <StatusSelect empresaId={empresaId} plano={plano} />
@@ -204,6 +217,52 @@ function StatusSelect({ empresaId, plano }: { empresaId: string; plano: Plano })
       </select>
       {vencido(plano) && <Badge variant={corDoStatus(plano.status)}>Vencido</Badge>}
     </span>
+  );
+}
+
+/**
+ * Ação vencida: o responsável explica o atraso. O relatório gerencial do mês
+ * seguinte mostra o motivo ao lado da cobrança (v1.222.0).
+ */
+function MotivoAtrasoDialog({ empresaId, plano }: { empresaId: string; plano: Plano }) {
+  const [aberto, setAberto] = useState(false);
+  const [texto, setTexto] = useState(plano.motivoAtraso ?? "");
+  const [salvando, setSalvando] = useState(false);
+
+  async function salvar() {
+    setSalvando(true);
+    const result = await informarMotivoAtraso(empresaId, plano.id, texto);
+    setSalvando(false);
+    if (result.ok) {
+      toast.success("Motivo do atraso registrado.");
+      setAberto(false);
+    } else toast.error(result.error);
+  }
+
+  return (
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger render={<Button variant="link" size="sm" className="h-auto px-0 text-xs" />}>
+        {plano.motivoAtraso ? "Editar motivo do atraso" : "Informar motivo do atraso"}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Por que esta ação atrasou?</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">{plano.titulo}</p>
+        <Textarea
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          maxLength={500}
+          rows={4}
+          placeholder="Ex.: dependia da contratação do novo supervisor; nova data combinada: 20/01."
+        />
+        <DialogFooter>
+          <Button onClick={salvar} disabled={salvando || texto.trim().length < 5}>
+            {salvando ? "Salvando..." : "Salvar motivo"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
