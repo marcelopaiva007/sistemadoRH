@@ -26,6 +26,15 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.223.1",
+    data: "13/12/2026",
+    horario: "11:45",
+    titulo: "Regularização de desligamentos antigos: cargo \"Demitidos\" não deduz setor",
+    itens: [
+      "Correção: a regularização deduzia setor a partir do cargo \"Demitidos\", que não é função nenhuma (a importação pôs quem já tinha saído nesse cargo). A prévia mostrava 15 setores deduzidos assim, sem base. Agora ficha com cargo \"Demitidos\" não ganha setor deduzido, e ninguém com esse cargo conta na dedução dos outros. Nada tinha sido gravado.",
+    ],
+  },
+  {
     versao: "1.223.0",
     data: "13/12/2026",
     horario: "12:00",
