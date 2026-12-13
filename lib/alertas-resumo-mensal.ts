@@ -28,7 +28,7 @@
 import { prisma } from "@/lib/prisma";
 import { sendEmail, normalizarEmail, hojeBrasiliaYmd } from "@/lib/email";
 import type { ItemAlerta, TipoItemAlerta } from "@/lib/alertas";
-import { montarPanorama, renderizarPanorama, type Panorama } from "@/lib/relatorio-gerencial-mensal";
+import { montarPanorama, registrarPlanoDoRelatorio, renderizarPanorama, type Panorama } from "@/lib/relatorio-gerencial-mensal";
 import { hojeUTC } from "@/lib/datas";
 
 /** Quem dirige e o que enxerga — montado pela rota (depende de lib/rh-auth-guard). */
@@ -55,6 +55,7 @@ export type ResultadoResumoMensal = {
   jaEnviadosNoMes: number;
   erros: number;
   relatoriosGerenciais: number;
+  acoesRegistradas: number;
 };
 
 function escapar(t: string): string {
@@ -167,7 +168,7 @@ export async function enviarResumoMensalDeAlertas(
   opts: { forcar?: boolean; carregarDirigentes?: () => Promise<Dirigente[]> } = {},
 ): Promise<ResultadoResumoMensal> {
   const [ano, mes, dia] = hojeBrasiliaYmd().split("-").map(Number);
-  const base = { destinatarios: 0, enviados: 0, jaEnviadosNoMes: 0, erros: 0, relatoriosGerenciais: 0 };
+  const base = { destinatarios: 0, enviados: 0, jaEnviadosNoMes: 0, erros: 0, relatoriosGerenciais: 0, acoesRegistradas: 0 };
 
   if (!opts.forcar && dia > DIA_LIMITE_DO_ENVIO) {
     return { ...base, pulado: `resumo mensal só sai entre os dias 1 e ${DIA_LIMITE_DO_ENVIO}` };
@@ -204,7 +205,24 @@ export async function enviarResumoMensalDeAlertas(
     const dirigente = dirigentes.get(email);
     if (dirigente) {
       const k = [...dirigente.escopo].sort().join(",");
-      if (!panoramas.has(k)) panoramas.set(k, montarPanorama(dirigente.escopo, hoje));
+      if (!panoramas.has(k)) {
+        const escopo = dirigente.escopo;
+        // Monta e grava o plano uma vez por escopo; a gravação é idempotente
+        // (chaveOrigem única), então rodar de novo no mês não duplica nada.
+        panoramas.set(
+          k,
+          montarPanorama(escopo, hoje).then(async (dados) => {
+            if (dados) {
+              try {
+                resultado.acoesRegistradas += await registrarPlanoDoRelatorio(escopo, dados);
+              } catch (e) {
+                console.error("[resumo-mensal] falha ao registrar o plano de ação:", e);
+              }
+            }
+            return dados;
+          }),
+        );
+      }
       try {
         const dados = await panoramas.get(k)!;
         if (dados) {

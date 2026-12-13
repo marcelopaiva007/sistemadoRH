@@ -21,8 +21,9 @@
 //
 // ESCOPO: o mesmo das telas (`empresasVisiveis` de quem recebe). Diretoria
 // presa a algumas marcas recebe só o panorama dessas marcas.
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { formatarData, hojeUTC, somarMesesUTC } from "@/lib/datas";
+import { formatarData, hojeUTC, somarDiasUTC, somarMesesUTC } from "@/lib/datas";
 import { carregarBaseDaArea } from "@/lib/desligamentos/base";
 import {
   classeDoMotivo,
@@ -92,6 +93,8 @@ export type LinhaRanking = {
 };
 
 export type Panorama = {
+  /** Competência do relatório ("2026-12" = relatório de dezembro, enviado em janeiro). */
+  competencia: string;
   mesRotulo: string;
   geradoEm: string;
   empresas: number;
@@ -116,6 +119,72 @@ export type Panorama = {
   vagasAbertas: { vagas: number; posicoes: number };
   enps: { geral: { score: number; respostas: number; zona: string | null } | null; pesquisas: number };
   pontosDeAtencao: string[];
+  planoDeAcao: AcaoDoPlano[];
+  /** Cobrança do plano do relatório anterior (null quando não há plano anterior registrado). */
+  cobranca: Cobranca | null;
+};
+
+/** Uma linha do plano de ação sugerido: o que fazer, quem puxa e até quando. */
+export type AcaoDoPlano = {
+  /** Identifica a ação dentro do mês (ex.: "reuniao-gerentes", "gestor:Rogério") — base da chave que evita gravar duas vezes. */
+  chave: string;
+  acao: string;
+  responsavel: string;
+  prazo: string;
+  prazoData: Date;
+};
+
+/** Como ficou uma ação de um plano anterior, no dia do relatório. */
+export type SituacaoEntrega = "NO_PRAZO" | "COM_ATRASO" | "ATRASADA" | "EM_DIA" | "CANCELADA";
+
+export const ROTULO_SITUACAO: Record<SituacaoEntrega, string> = {
+  NO_PRAZO: "Entregue no prazo",
+  COM_ATRASO: "Entregue com atraso",
+  ATRASADA: "NÃO ENTREGUE — prazo vencido",
+  EM_DIA: "Em andamento, dentro do prazo",
+  CANCELADA: "Cancelada",
+};
+
+export type PlanoParaCobranca = {
+  titulo: string;
+  responsavelNome: string | null;
+  prazo: Date;
+  status: string;
+  concluidoEm: Date | null;
+  motivoDecisao: string | null;
+  /** Competência do relatório que gerou a ação ("2026-12"). */
+  competencia: string;
+};
+
+export type LinhaCobranca = {
+  titulo: string;
+  responsavel: string;
+  prazo: string;
+  situacao: SituacaoEntrega;
+  diasDeAtraso: number;
+  competencia: string;
+  motivo: string | null;
+};
+
+export type PlacarDeResponsavel = {
+  responsavel: string;
+  noPrazo: number;
+  comAtraso: number;
+  atrasadas: number;
+  emDia: number;
+  canceladas: number;
+};
+
+export type Cobranca = {
+  /** Rótulo do mês do plano cobrado ("dezembro/2026"). */
+  planoDe: string;
+  acoes: LinhaCobranca[];
+  /** Ações de planos mais antigos que continuam abertas e vencidas. */
+  antigasAtrasadas: LinhaCobranca[];
+  porResponsavel: PlacarDeResponsavel[];
+  total: number;
+  entreguesNoPrazo: number;
+  naoEntregues: number;
 };
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -161,9 +230,14 @@ function piores(linhas: LinhaDoQuadro[], metaPct: number): LinhaRanking[] {
 }
 
 /** Pontos de atenção: frases curtas, do mais grave para o menos — o "leia isto primeiro". */
-export function pontosDeAtencao(p: Omit<Panorama, "pontosDeAtencao">): string[] {
+export function pontosDeAtencao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" | "cobranca"> & { cobranca?: Cobranca | null }): string[] {
   const pts: string[] = [];
   const pl = p.placar;
+  const cb = p.cobranca;
+  if (cb && cb.naoEntregues > 0) {
+    const nomes = cb.porResponsavel.filter((r) => r.atrasadas > 0).map((r) => `${r.responsavel} (${r.atrasadas})`).join(", ");
+    pts.push(`Plano de ação cobrado: ${cb.naoEntregues} ${cb.naoEntregues === 1 ? "ação não foi entregue" : "ações não foram entregues"} no prazo — ${nomes}.`);
+  }
   const anoTxt = pl.emAndamento ? `em ${pl.ano} (até agora)` : `em ${pl.ano}`;
   if (pl.faixa === "vermelho") {
     pts.push(
@@ -203,13 +277,173 @@ export function pontosDeAtencao(p: Omit<Panorama, "pontosDeAtencao">): string[] 
   return pts;
 }
 
+/**
+ * Plano de ação sugerido (pedido do CEO, 13/12/2026: "um plano de ação junto
+ * do relatório"). Uma ação por problema encontrado, do mais grave para o
+ * menos grave, com responsável e prazo contados da data do relatório. As
+ * práticas seguem o que o mercado recomenda para cada sintoma: conversa
+ * individual com o gestor que concentra saídas, entrevista de desligamento e
+ * conversa de permanência com quem fica quando as saídas são a pedido,
+ * acompanhamento de 30/60/90 dias quando a saída é de gente nova, devolutiva
+ * do eNPS às equipes. É sugestão: quem decide é a diretoria, e o registro
+ * formal fica na Central de Sinais (onde a ação ganha dono e desfecho).
+ */
+export function planoDeAcao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" | "cobranca"> & { cobranca?: Cobranca | null }, hoje: Date): AcaoDoPlano[] {
+  const a: AcaoDoPlano[] = [];
+  const add = (chave: string, acao: string, responsavel: string, dias: number) => {
+    const prazoData = somarDiasUTC(hoje, dias);
+    a.push({ chave, acao, responsavel, prazo: `até ${formatarData(prazoData)}`, prazoData });
+  };
+  const pl = p.placar;
+
+  if (p.cobranca && p.cobranca.naoEntregues > 0) {
+    const nomes = p.cobranca.porResponsavel.filter((r) => r.atrasadas > 0).map((r) => r.responsavel).join(", ");
+    add("cobrar-atrasadas", `Cobrar as ${p.cobranca.naoEntregues} ações do plano anterior que não foram entregues (${nomes}): nova data ou cancelamento com motivo, na tela de Planos de ação.`, "Diretoria", 5);
+  }
+  if (pl.faixa !== "verde") {
+    add("reuniao-gerentes", `Reunião de gerentes para apresentar o placar de desligamento (${pct(pl.realizadoPct)} contra meta de ${pct(p.metaPct)}) e o custo do ano; cada gestor do ranking traz o plano de retenção da própria equipe.`, "Diretoria", 7);
+  }
+  for (const g of p.rankingGestores.filter((x) => x.turnover12mPct > p.limitePct).slice(0, 3)) {
+    add(`gestor:${g.nome}`, `Conversa individual com ${g.nome}: causas das ${g.saidas12m} saídas em 12 meses (${pct(g.turnover12mPct)}) e metas de retenção da equipe para o próximo trimestre.`, `Diretoria + ${g.nome}`, 15);
+  }
+  if (p.mes.desligados >= 3 && p.pedidosNoMes / p.mes.desligados > 0.5) {
+    add("entrevistas-pedido", "Entrevista de desligamento em todas as saídas a pedido e conversa de permanência (o que faria você ficar?) com quem continua nos setores que mais perderam gente.", "RH", 30);
+  }
+  if (p.contratacao12m.saidasAte90 > 0) {
+    const g = p.gestoresContratacao[0];
+    add("contratacao-errada", `Revisar perfil da vaga e integração${g ? ` com ${g.nome}` : ""}; acompanhar todo contratado novo aos 30, 60 e 90 dias (${p.contratacao12m.saidasAte90} saíram antes de 90 dias no último ano).`, g ? `RH + ${g.nome}` : "RH + gestores", 30);
+  }
+  if (p.enps.geral && p.enps.geral.score < 0) {
+    add("enps", `Devolutiva do eNPS (${p.enps.geral.score}) para as equipes e 3 ações de clima com dono e prazo, ouvindo os detratores.`, "RH + gestores", 30);
+  }
+  const ferias = p.pendencias.find((x) => x.rotulo === ROTULOS_PENDENCIA.feriasVencidas);
+  if (ferias) {
+    add("ferias-vencidas", `Programar as férias das ${ferias.total} pessoas com férias vencidas antes que vire pagamento em dobro.`, "RH + gestores", 15);
+  }
+  const prazos = p.pendencias.filter((x) => x.rotulo !== ROTULOS_PENDENCIA.feriasVencidas);
+  if (prazos.length) {
+    add("pendencias-prazo", `Zerar as pendências de prazo e risco: ${prazos.map((x) => `${x.rotulo.toLowerCase()} (${x.total})`).join(", ")}.`, "RH", 10);
+  }
+  if (p.sinais.criticos > 0 || p.sinais.parados > 0) {
+    add("sinais", `Central de Sinais: dar dono e prazo aos sinais abertos${p.sinais.criticos ? ` — começando pelos ${p.sinais.criticos} críticos` : ""}${p.sinais.parados ? `; ${p.sinais.parados} estão parados há mais de ${DIAS_SINAL_PARADO} dias` : ""}.`, p.sinais.criticos ? "Diretoria + RH" : "RH", 5);
+  }
+  if (p.semCausaNoMes > 0) {
+    add("saidas-sem-causa", `Registrar a causa das ${p.semCausaNoMes} saídas do mês que estão sem causa (sem isso o relatório não explica o porquê).`, "RH + gestores", 5);
+  }
+  return a;
+}
+
+
+// ---------------------------------------------------------------
+// Plano gravado e cobrança no mês seguinte
+// ---------------------------------------------------------------
+
+export const ORIGEM_RELATORIO_MENSAL = "RELATORIO_MENSAL";
+
+/** Impressão digital do escopo: diretorias com escopos diferentes têm planos separados. */
+export function chaveDoEscopo(escopo: string[]): string {
+  return createHash("sha1").update([...escopo].sort().join(",")).digest("hex").slice(0, 10);
+}
+
+/** "2026-12" de um período mensal. */
+export function competenciaDe(periodo: Periodo): string {
+  return `${periodo.inicio.getUTCFullYear()}-${String(periodo.inicio.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function chaveOrigemDaAcao(competencia: string, escopo: string[], chaveAcao: string): string {
+  return `${ORIGEM_RELATORIO_MENSAL}:${competencia}:${chaveDoEscopo(escopo)}:${chaveAcao}`;
+}
+
+function rotuloDaCompetencia(c: string): string {
+  const [a, m] = c.split("-").map(Number);
+  return `${MESES[m - 1]}/${a}`;
+}
+
+const DIA = 24 * 3600 * 1000;
+
+/** Situação de uma ação no dia do relatório. Concluir até o fim do dia do prazo conta como no prazo. */
+export function situacaoDaAcao(p: Pick<PlanoParaCobranca, "status" | "prazo" | "concluidoEm">, hoje: Date): { situacao: SituacaoEntrega; diasDeAtraso: number } {
+  const fimDoPrazo = p.prazo.getTime() + DIA - 1;
+  if (p.status === "CANCELADO") return { situacao: "CANCELADA", diasDeAtraso: 0 };
+  if (p.status === "CONCLUIDO" && p.concluidoEm) {
+    const atraso = Math.max(0, Math.ceil((p.concluidoEm.getTime() - fimDoPrazo) / DIA));
+    return { situacao: atraso > 0 ? "COM_ATRASO" : "NO_PRAZO", diasDeAtraso: atraso };
+  }
+  if (hoje.getTime() > fimDoPrazo) return { situacao: "ATRASADA", diasDeAtraso: Math.ceil((hoje.getTime() - fimDoPrazo) / DIA) };
+  return { situacao: "EM_DIA", diasDeAtraso: 0 };
+}
+
+/**
+ * A cobrança do plano anterior: cada ação com a situação, e o placar por
+ * responsável (pedido do CEO, 13/12/2026: "ver quem entregou e quem não
+ * entregou, com nome"). Pura — testável sem banco.
+ */
+export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada: string, hoje: Date): Cobranca | null {
+  const linha = (p: PlanoParaCobranca): LinhaCobranca => {
+    const { situacao, diasDeAtraso } = situacaoDaAcao(p, hoje);
+    return {
+      titulo: p.titulo,
+      responsavel: p.responsavelNome?.trim() || "Sem responsável",
+      prazo: formatarData(p.prazo),
+      situacao,
+      diasDeAtraso,
+      competencia: p.competencia,
+      motivo: p.motivoDecisao,
+    };
+  };
+  const doMes = planos.filter((p) => p.competencia === competenciaCobrada).map(linha);
+  const antigasAtrasadas = planos
+    .filter((p) => p.competencia < competenciaCobrada)
+    .map(linha)
+    .filter((l) => l.situacao === "ATRASADA")
+    .sort((a, b) => b.diasDeAtraso - a.diasDeAtraso);
+  if (doMes.length === 0 && antigasAtrasadas.length === 0) return null;
+
+  const placar = new Map<string, PlacarDeResponsavel>();
+  for (const l of [...doMes, ...antigasAtrasadas]) {
+    const r = placar.get(l.responsavel) ?? { responsavel: l.responsavel, noPrazo: 0, comAtraso: 0, atrasadas: 0, emDia: 0, canceladas: 0 };
+    if (l.situacao === "NO_PRAZO") r.noPrazo++;
+    else if (l.situacao === "COM_ATRASO") r.comAtraso++;
+    else if (l.situacao === "ATRASADA") r.atrasadas++;
+    else if (l.situacao === "EM_DIA") r.emDia++;
+    else r.canceladas++;
+    placar.set(l.responsavel, r);
+  }
+  const ordem: Record<SituacaoEntrega, number> = { ATRASADA: 0, COM_ATRASO: 1, EM_DIA: 2, CANCELADA: 3, NO_PRAZO: 4 };
+  return {
+    planoDe: rotuloDaCompetencia(competenciaCobrada),
+    acoes: doMes.sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || b.diasDeAtraso - a.diasDeAtraso),
+    antigasAtrasadas,
+    porResponsavel: [...placar.values()].sort((a, b) => b.atrasadas - a.atrasadas || b.comAtraso - a.comAtraso || a.responsavel.localeCompare(b.responsavel, "pt-BR")),
+    total: doMes.length,
+    entreguesNoPrazo: doMes.filter((l) => l.situacao === "NO_PRAZO").length,
+    naoEntregues: doMes.filter((l) => l.situacao === "ATRASADA").length + antigasAtrasadas.length,
+  };
+}
+
+/** Planos que relatórios anteriores gravaram para este escopo. */
+async function carregarCobranca(escopo: string[], mesRef: Periodo, hoje: Date): Promise<Cobranca | null> {
+  const marca = `:${chaveDoEscopo(escopo)}:`;
+  const planos = await prisma.planoAcao.findMany({
+    where: { origem: ORIGEM_RELATORIO_MENSAL, chaveOrigem: { contains: marca } },
+    select: { titulo: true, responsavelNome: true, prazo: true, status: true, concluidoEm: true, motivoDecisao: true, chaveOrigem: true },
+  });
+  const atual = competenciaDe(mesRef);
+  const anterior = competenciaDe(periodoDoMes(new Date(Date.UTC(mesRef.inicio.getUTCFullYear(), mesRef.inicio.getUTCMonth() - 1, 1))));
+  const comCompetencia = planos
+    .map((p) => ({ ...p, competencia: p.chaveOrigem?.split(":")[1] ?? "" }))
+    // O plano do próprio mês ainda não é cobrado (acabou de nascer).
+    .filter((p) => p.competencia && p.competencia < atual);
+  return avaliarEntregas(comCompetencia, anterior, hoje);
+}
+
 export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): Promise<Panorama | null> {
   if (escopo.length === 0) return null;
   const mesRef = mesDeReferencia(hoje);
   const mesAnt = periodoDoMes(new Date(Date.UTC(mesRef.inicio.getUTCFullYear(), mesRef.inicio.getUTCMonth() - 1, 1)));
   const doze: Periodo = { chave: "12m", inicio: somarMesesUTC(hoje, -12), fim: hoje, rotulo: "últimos 12 meses" };
 
-  const [base, pendMapa, sinaisVivos, vagas, enps] = await Promise.all([
+  const [base, pendMapa, sinaisVivos, vagas, enps, cobranca] = await Promise.all([
     carregarBaseDaArea(escopo[0], escopo),
     pendenciasPorEmpresa(escopo),
     prisma.sinal.findMany({
@@ -218,6 +452,7 @@ export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): 
     }),
     prisma.vaga.findMany({ where: { empresaId: { in: escopo }, status: "ABERTA" }, select: { quantidade: true } }),
     enpsRecente(escopo, hoje),
+    carregarCobranca(escopo, mesRef, hoje),
   ]);
 
   const fichas: FichaDoPainel[] = base.fichas;
@@ -264,7 +499,8 @@ export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): 
 
   const limiteParado = hoje.getTime() - DIAS_SINAL_PARADO * 24 * 3600 * 1000;
 
-  const semPontos: Omit<Panorama, "pontosDeAtencao"> = {
+  const semPontos: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" | "cobranca"> & { cobranca?: Cobranca | null } = {
+    competencia: competenciaDe(mesRef),
     mesRotulo: mesRef.rotulo,
     geradoEm: formatarData(hoje),
     empresas: escopo.length,
@@ -300,7 +536,8 @@ export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): 
     vagasAbertas: { vagas: vagas.length, posicoes: vagas.reduce((s, v) => s + v.quantidade, 0) },
     enps,
   };
-  return { ...semPontos, pontosDeAtencao: pontosDeAtencao(semPontos) };
+  const comCobranca = { ...semPontos, cobranca };
+  return { ...comCobranca, pontosDeAtencao: pontosDeAtencao(comCobranca), planoDeAcao: planoDeAcao(comCobranca, hoje) };
 }
 
 /** eNPS das pesquisas P05-ENPS iniciadas nos últimos 75 dias no escopo, somadas. Abaixo do piso de anonimato, sem nota. */
@@ -362,6 +599,45 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
   } else {
     h.push(`<p style="background:#eef8f1;border-left:4px solid #1b7f3b;padding:8px 12px">Nenhum ponto de atenção neste mês.</p>`);
     t.push("", "Nenhum ponto de atenção neste mês.");
+  }
+
+  // 1a. Cobrança do plano anterior
+  const cb = p.cobranca;
+  if (cb) {
+    h.push(h3(`Cobrança do plano de ação de ${cb.planoDe}`));
+    h.push(`<p style="margin:4px 0;font-size:13px">${cb.entreguesNoPrazo} de ${cb.total} ações entregues no prazo · <strong style="color:${cb.naoEntregues ? "#c53030" : "#1b7f3b"}">${cb.naoEntregues} não entregues</strong></p>`);
+    h.push(
+      tabela(
+        ["Responsável", "No prazo", "Com atraso", "Não entregues", "Em andamento", "Canceladas"],
+        cb.porResponsavel.map((r) => [r.responsavel, String(r.noPrazo), String(r.comAtraso), String(r.atrasadas), String(r.emDia), String(r.canceladas)]),
+      ),
+    );
+    const todas = [...cb.acoes, ...cb.antigasAtrasadas];
+    h.push(
+      tabela(
+        ["Ação", "Responsável", "Prazo", "Situação"],
+        todas.map((l) => [
+          l.titulo,
+          l.responsavel,
+          l.prazo,
+          `${ROTULO_SITUACAO[l.situacao]}${l.diasDeAtraso ? ` (${l.diasDeAtraso} dias)` : ""}${l.motivo ? ` — ${l.motivo}` : ""}${cb.antigasAtrasadas.includes(l) ? ` · plano de ${rotuloDaCompetencia(l.competencia)}` : ""}`,
+        ]),
+      ),
+    );
+    t.push(
+      "",
+      `COBRANÇA DO PLANO DE ${cb.planoDe.toUpperCase()}: ${cb.entreguesNoPrazo}/${cb.total} no prazo, ${cb.naoEntregues} não entregues`,
+      ...cb.porResponsavel.map((r) => `- ${r.responsavel}: ${r.noPrazo} no prazo, ${r.comAtraso} com atraso, ${r.atrasadas} não entregues, ${r.emDia} em andamento`),
+      ...todas.map((l) => `  · ${l.titulo} — ${l.responsavel} — ${ROTULO_SITUACAO[l.situacao]}${l.diasDeAtraso ? ` (${l.diasDeAtraso} dias)` : ""}`),
+    );
+  }
+
+  // 1b. Plano de ação
+  if (p.planoDeAcao.length) {
+    h.push(h3(`Plano de ação sugerido (${p.planoDeAcao.length})`));
+    h.push(tabela(["#", "Ação", "Responsável", "Prazo"], p.planoDeAcao.map((x, i) => [String(i + 1), x.acao, x.responsavel, x.prazo])));
+    h.push(`<p style="font-size:12px;color:#666;margin:0 0 8px">Gerado a partir dos números do mês e já registrado na tela Planos de ação. Marque lá o que for concluído (ou cancele com motivo): o relatório do mês que vem cobra cada responsável.</p>`);
+    t.push("", "PLANO DE AÇÃO SUGERIDO", ...p.planoDeAcao.map((x, i) => `${i + 1}. ${x.acao} — ${x.responsavel}, ${x.prazo}`));
   }
 
   // 2. Meta do ano
@@ -467,4 +743,30 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
   h.push(`<p style="font-size:11px;color:#888">Mesmos números das telas do sistema (Desligamentos, Pendências, Central de Sinais). Transferências entre empresas do grupo não contam como desligamento. Custo = custo mínimo por desligamento configurado em Desligamentos.</p>`);
 
   return { html: h.join(""), texto: t.join("\n") };
+}
+
+/**
+ * Grava o plano sugerido na tela Planos de ação (uma vez por mês e escopo —
+ * `chaveOrigem` única). É o que permite o relatório seguinte cobrar quem
+ * entregou. Gravado no CNPJ de menor id do escopo: a tela de Planos lista
+ * tudo o que o usuário enxerga, então qualquer CNPJ do escopo serve, e fixar
+ * um evita a mesma ação em dois lugares.
+ */
+export async function registrarPlanoDoRelatorio(escopo: string[], panorama: Pick<Panorama, "competencia" | "mesRotulo" | "planoDeAcao">): Promise<number> {
+  if (escopo.length === 0 || panorama.planoDeAcao.length === 0) return 0;
+  const empresaId = [...escopo].sort()[0];
+  const r = await prisma.planoAcao.createMany({
+    data: panorama.planoDeAcao.map((a) => ({
+      empresaId,
+      titulo: a.acao.length > 180 ? `${a.acao.slice(0, 177)}...` : a.acao,
+      descricao: `Ação sugerida pelo relatório gerencial de RH de ${panorama.mesRotulo}.\n\n${a.acao}`,
+      responsavelNome: a.responsavel,
+      prazo: a.prazoData,
+      origem: ORIGEM_RELATORIO_MENSAL,
+      chaveOrigem: chaveOrigemDaAcao(panorama.competencia, escopo, a.chave),
+      criadoPorNome: "Relatório gerencial mensal",
+    })),
+    skipDuplicates: true,
+  });
+  return r.count;
 }

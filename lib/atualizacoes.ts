@@ -26,6 +26,19 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.222.0",
+    data: "13/12/2026",
+    horario: "11:30",
+    titulo: "Plano de ação no relatório gerencial, com cobrança de quem entregou",
+    itens: [
+      "O relatório gerencial mensal passa a trazer um plano de ação: o que fazer, quem é o responsável e até quando, gerado a partir dos problemas do mês (turnover acima da meta, gestor com muitas saídas, saídas a pedido, contratação errada, eNPS negativo, férias vencidas, pendências de prazo, sinais parados, saídas sem causa).",
+      "As ações entram sozinhas na tela Planos de ação, marcadas como vindas do relatório. O time marca lá o que concluiu (ou cancela com motivo).",
+      "No mês seguinte, o relatório abre com a cobrança: cada ação do plano anterior como entregue no prazo, entregue com atraso, em andamento, cancelada ou não entregue — e um placar por responsável, com o nome de quem deixou de entregar.",
+      "Ação de plano antigo que continua aberta e vencida volta à cobrança até ser resolvida.",
+      "Quem não entregou também vira o primeiro ponto de atenção e a primeira ação do plano novo.",
+    ],
+  },
+  {
     versao: "1.221.0",
     data: "13/12/2026",
     horario: "11:00",
