@@ -26,6 +26,18 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.224.0",
+    data: "13/12/2026",
+    horario: "12:15",
+    titulo: "Planos de ação: o responsável agora é um usuário do sistema",
+    itens: [
+      "Na tela Planos de ação, a coluna Responsável virou uma lista com os usuários ativos do grupo (a mesma do dono na Central de Sinais). Dá para trocar a pessoa de qualquer ação em aberto; ação concluída ou cancelada mantém quem estava, porque a entrega já foi contada para ela.",
+      "Novo plano: o responsável é escolhido na lista, em vez de digitado.",
+      "As ações que o relatório gerencial grava nascem com o papel sugerido (\"Diretoria\", \"RH + gestores\") e sem pessoa. A tela avisa quantas ações abertas estão sem pessoa e mostra a sugestão embaixo da lista.",
+      "Relatório mensal: na cobrança, papel sem pessoa escolhida aparece como \"(sem pessoa definida)\" e não vai para conversa individual nem para o reconhecimento, que agora são só para gente com nome. O e-mail diz quantas ações ficaram sem pessoa.",
+    ],
+  },
+  {
     versao: "1.223.1",
     data: "13/12/2026",
     horario: "11:45",

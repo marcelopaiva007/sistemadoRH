@@ -147,6 +147,12 @@ export const ROTULO_SITUACAO: Record<SituacaoEntrega, string> = {
 
 export type PlanoParaCobranca = {
   titulo: string;
+  /**
+   * Usuário escolhido na tela Planos de ação (v1.224.0). Nulo = ninguém
+   * escolhido ainda: o nome é só o papel sugerido ("Diretoria", "RH"), que não
+   * vai para conversa individual nem para o reconhecimento.
+   */
+  responsavelId: string | null;
   responsavelNome: string | null;
   prazo: Date;
   status: string;
@@ -161,6 +167,8 @@ export type PlanoParaCobranca = {
 export type LinhaCobranca = {
   titulo: string;
   responsavel: string;
+  /** Há um usuário por trás do nome (e não só um papel como "Diretoria"). */
+  temPessoa: boolean;
   prazo: string;
   situacao: SituacaoEntrega;
   diasDeAtraso: number;
@@ -171,6 +179,8 @@ export type LinhaCobranca = {
 
 export type PlacarDeResponsavel = {
   responsavel: string;
+  /** false = papel sem pessoa escolhida: aparece no placar, mas sem conversa individual nem reconhecimento. */
+  temPessoa: boolean;
   noPrazo: number;
   comAtraso: number;
   atrasadas: number;
@@ -199,6 +209,8 @@ export type Cobranca = {
   pctTimeNoPrazo: number | null;
   /** Quem entregou tudo o que vencia, no prazo — o reconhecimento da reunião geral. */
   reconhecimento: string[];
+  /** Ações cobradas sem pessoa escolhida (só o papel sugerido). */
+  semPessoa: number;
 };
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -411,6 +423,7 @@ export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada:
     return {
       titulo: p.titulo,
       responsavel: p.responsavelNome?.trim() || "Sem responsável",
+      temPessoa: !!p.responsavelId,
       prazo: formatarData(p.prazo),
       situacao,
       diasDeAtraso,
@@ -429,20 +442,24 @@ export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada:
 
   const placar = new Map<string, PlacarDeResponsavel>();
   for (const l of [...doMes, ...antigasAtrasadas]) {
-    const r = placar.get(l.responsavel) ?? {
-      responsavel: l.responsavel, noPrazo: 0, comAtraso: 0, atrasadas: 0, emDia: 0, canceladas: 0, pctNoPrazo: null, conversaIndividual: false,
+    // A chave separa pessoa de papel: um usuário chamado "RH" não se mistura
+    // com o papel "RH" que ninguém assumiu.
+    const chave = `${l.temPessoa ? "p" : "r"}:${l.responsavel}`;
+    const r = placar.get(chave) ?? {
+      responsavel: l.responsavel, temPessoa: l.temPessoa, noPrazo: 0, comAtraso: 0, atrasadas: 0, emDia: 0, canceladas: 0, pctNoPrazo: null, conversaIndividual: false,
     };
     if (l.situacao === "NO_PRAZO") r.noPrazo++;
     else if (l.situacao === "COM_ATRASO") r.comAtraso++;
     else if (l.situacao === "ATRASADA") r.atrasadas++;
     else if (l.situacao === "EM_DIA") r.emDia++;
     else r.canceladas++;
-    placar.set(l.responsavel, r);
+    placar.set(chave, r);
   }
   for (const r of placar.values()) {
     const devidas = r.noPrazo + r.comAtraso + r.atrasadas;
     r.pctNoPrazo = devidas > 0 ? (r.noPrazo / devidas) * 100 : null;
-    r.conversaIndividual = r.pctNoPrazo !== null && r.pctNoPrazo < PCT_MINIMO_NO_PRAZO;
+    // Conversa individual é com gente: papel sem pessoa fica de fora.
+    r.conversaIndividual = r.temPessoa && r.pctNoPrazo !== null && r.pctNoPrazo < PCT_MINIMO_NO_PRAZO;
   }
   const todosNoPlacar = [...placar.values()];
   const devidasTime = todosNoPlacar.reduce((s, r) => s + r.noPrazo + r.comAtraso + r.atrasadas, 0);
@@ -458,9 +475,10 @@ export function avaliarEntregas(planos: PlanoParaCobranca[], competenciaCobrada:
     naoEntregues: doMes.filter((l) => l.situacao === "ATRASADA").length + antigasAtrasadas.length,
     pctTimeNoPrazo: devidasTime > 0 ? (noPrazoTime / devidasTime) * 100 : null,
     reconhecimento: todosNoPlacar
-      .filter((r) => r.pctNoPrazo === 100)
+      .filter((r) => r.temPessoa && r.pctNoPrazo === 100)
       .map((r) => r.responsavel)
       .sort((a, b) => a.localeCompare(b, "pt-BR")),
+    semPessoa: [...doMes, ...antigasAtrasadas].filter((l) => !l.temPessoa).length,
   };
 }
 
@@ -469,7 +487,7 @@ async function carregarCobranca(escopo: string[], mesRef: Periodo, hoje: Date): 
   const marca = `:${chaveDoEscopo(escopo)}:`;
   const planos = await prisma.planoAcao.findMany({
     where: { origem: ORIGEM_RELATORIO_MENSAL, chaveOrigem: { contains: marca } },
-    select: { titulo: true, responsavelNome: true, prazo: true, status: true, concluidoEm: true, motivoDecisao: true, motivoAtraso: true, chaveOrigem: true },
+    select: { titulo: true, responsavelId: true, responsavelNome: true, prazo: true, status: true, concluidoEm: true, motivoDecisao: true, motivoAtraso: true, chaveOrigem: true },
   });
   const atual = competenciaDe(mesRef);
   const anterior = competenciaDe(periodoDoMes(new Date(Date.UTC(mesRef.inicio.getUTCFullYear(), mesRef.inicio.getUTCMonth() - 1, 1))));
@@ -653,7 +671,7 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
       tabela(
         ["Responsável", "% no prazo", "No prazo", "Com atraso", "Não entregues", "Em andamento", "Canceladas", ""],
         cb.porResponsavel.map((r) => [
-          r.responsavel,
+          r.temPessoa ? r.responsavel : `${r.responsavel} (sem pessoa definida)`,
           r.pctNoPrazo === null ? "—" : pct(r.pctNoPrazo),
           String(r.noPrazo),
           String(r.comAtraso),
@@ -664,6 +682,9 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
         ]),
       ),
     );
+    if (cb.semPessoa > 0) {
+      h.push(`<p style="font-size:12px;color:#c53030;margin:0 0 8px">${cb.semPessoa} ${cb.semPessoa === 1 ? "ação ficou" : "ações ficaram"} sem pessoa escolhida (só o papel sugerido) — sem nome, ninguém é cobrado. Escolha o responsável na tela Planos de ação.</p>`);
+    }
     const todas = [...cb.acoes, ...cb.antigasAtrasadas];
     h.push(
       tabela(
@@ -682,8 +703,9 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
     t.push(
       "",
       `COBRANÇA DO PLANO DE ${cb.planoDe.toUpperCase()}: ${cb.entreguesNoPrazo}/${cb.total} no prazo, ${cb.naoEntregues} não entregues`,
-      ...cb.porResponsavel.map((r) => `- ${r.responsavel}: ${r.pctNoPrazo === null ? "—" : pct(r.pctNoPrazo)} no prazo (${r.noPrazo} no prazo, ${r.comAtraso} com atraso, ${r.atrasadas} não entregues, ${r.emDia} em andamento)${r.conversaIndividual ? " — CONVERSA INDIVIDUAL" : ""}`),
+      ...cb.porResponsavel.map((r) => `- ${r.responsavel}${r.temPessoa ? "" : " (sem pessoa definida)"}: ${r.pctNoPrazo === null ? "—" : pct(r.pctNoPrazo)} no prazo (${r.noPrazo} no prazo, ${r.comAtraso} com atraso, ${r.atrasadas} não entregues, ${r.emDia} em andamento)${r.conversaIndividual ? " — CONVERSA INDIVIDUAL" : ""}`),
       `Reunião geral: time ${cb.pctTimeNoPrazo === null ? "—" : pct(cb.pctTimeNoPrazo)} no prazo${cb.reconhecimento.length ? `; reconhecimento: ${cb.reconhecimento.join(", ")}` : ""}`,
+      ...(cb.semPessoa ? [`${cb.semPessoa} ações sem pessoa escolhida — escolha o responsável na tela Planos de ação.`] : []),
       ...todas.map((l) => `  · ${l.titulo} — ${l.responsavel} — ${ROTULO_SITUACAO[l.situacao]}${l.diasDeAtraso ? ` (${l.diasDeAtraso} dias)` : ""}`),
     );
   }
@@ -692,7 +714,7 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
   if (p.planoDeAcao.length) {
     h.push(h3(`Plano de ação sugerido (${p.planoDeAcao.length})`));
     h.push(tabela(["#", "Ação", "Responsável", "Prazo"], p.planoDeAcao.map((x, i) => [String(i + 1), x.acao, x.responsavel, x.prazo])));
-    h.push(`<p style="font-size:12px;color:#666;margin:0 0 8px">Gerado a partir dos números do mês e já registrado na tela Planos de ação. Marque lá o que for concluído (ou cancele com motivo): o relatório do mês que vem cobra cada responsável.</p>`);
+    h.push(`<p style="font-size:12px;color:#666;margin:0 0 8px">Gerado a partir dos números do mês e já registrado na tela Planos de ação. O responsável aqui é o papel sugerido: escolha lá a pessoa de cada ação (entre os usuários do sistema) e marque o que for concluído (ou cancele com motivo). O relatório do mês que vem cobra cada pessoa pelo nome.</p>`);
     t.push("", "PLANO DE AÇÃO SUGERIDO", ...p.planoDeAcao.map((x, i) => `${i + 1}. ${x.acao} — ${x.responsavel}, ${x.prazo}`));
   }
 
@@ -815,7 +837,7 @@ export async function registrarPlanoDoRelatorio(escopo: string[], panorama: Pick
     data: panorama.planoDeAcao.map((a) => ({
       empresaId,
       titulo: a.acao.length > 180 ? `${a.acao.slice(0, 177)}...` : a.acao,
-      descricao: `Ação sugerida pelo relatório gerencial de RH de ${panorama.mesRotulo}.\n\n${a.acao}`,
+      descricao: `Ação sugerida pelo relatório gerencial de RH de ${panorama.mesRotulo}.\n\n${a.acao}\n\nResponsável sugerido: ${a.responsavel}. Escolha a pessoa na coluna Responsável — é por ela que o relatório do mês seguinte cobra a entrega.`,
       responsavelNome: a.responsavel,
       prazo: a.prazoData,
       origem: ORIGEM_RELATORIO_MENSAL,

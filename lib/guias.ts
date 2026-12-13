@@ -1047,7 +1047,7 @@ export const GUIAS: Guia[] = [
       },
       {
         titulo: "Três campos que fazem o plano existir",
-        fala: "Ação, responsável e prazo. Plano sem responsável nomeado não é acompanhado por ninguém; plano sem prazo nunca está atrasado, e por isso nunca é feito.",
+        fala: "Ação, responsável e prazo. O responsável é escolhido entre os usuários do sistema: plano sem pessoa não é acompanhado por ninguém, e o relatório mensal só cobra quem tem nome. Plano sem prazo nunca está atrasado, e por isso nunca é feito.",
         cena: "formulario",
         rotulos: ["Ação", "Responsável", "Prazo", "Setor (opcional)"],
       },

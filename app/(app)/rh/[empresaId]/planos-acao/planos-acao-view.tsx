@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { criarPlanoAcao, atualizarStatusPlanoAcao, informarMotivoAtraso } from "@/lib/actions/planos-acao";
+import { criarPlanoAcao, atualizarStatusPlanoAcao, informarMotivoAtraso, definirResponsavelPlanoAcao } from "@/lib/actions/planos-acao";
 import { STATUS_PLANO_ACAO, statusPlanoAcaoLabel } from "@/lib/constants-rh";
 import { formatarData } from "@/lib/datas";
 import type { ActionResult } from "@/lib/constants";
@@ -32,6 +32,7 @@ type Plano = {
   id: string;
   titulo: string;
   descricao: string | null;
+  responsavelId: string | null;
   responsavelNome: string | null;
   prazo: Date;
   status: string;
@@ -49,6 +50,12 @@ function vencido(plano: Plano): boolean {
   return plano.status !== "CONCLUIDO" && plano.status !== "CANCELADO" && plano.prazo < new Date();
 }
 
+type Usuario = { id: string; nome: string };
+
+function encerrado(plano: Plano): boolean {
+  return plano.status === "CONCLUIDO" || plano.status === "CANCELADO";
+}
+
 function corDoStatus(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "CONCLUIDO") return "secondary";
   if (status === "CANCELADO") return "outline";
@@ -59,10 +66,12 @@ export function PlanosAcaoView({
   empresaId,
   planos,
   setores,
+  usuarios,
 }: {
   empresaId: string;
   planos: Plano[];
   setores: { id: string; nome: string }[];
+  usuarios: Usuario[];
 }) {
   const [criarAberto, setCriarAberto] = useState(false);
 
@@ -75,6 +84,9 @@ export function PlanosAcaoView({
   const concluidosNoPrazo = concluidos.filter((p) => p.concluidoEm && p.concluidoEm <= p.prazo);
   // meta_ano1.planos_acao_no_prazo_pct do seed: % dos concluídos que terminaram até o prazo.
   const pctNoPrazo = concluidos.length > 0 ? Math.round((concluidosNoPrazo.length / concluidos.length) * 100) : null;
+  // Ação aberta sem usuário escolhido não entra no placar de ninguém no
+  // relatório do mês seguinte — por isso o aviso.
+  const semPessoa = abertos.filter((p) => !p.responsavelId).length;
 
   return (
     <div className="space-y-6">
@@ -92,7 +104,7 @@ export function PlanosAcaoView({
             Novo plano
           </DialogTrigger>
           <DialogContent>
-            <NovoPlanoForm empresaId={empresaId} setores={setores} onSuccess={() => setCriarAberto(false)} />
+            <NovoPlanoForm empresaId={empresaId} setores={setores} usuarios={usuarios} onSuccess={() => setCriarAberto(false)} />
           </DialogContent>
         </Dialog>
       </div>
@@ -128,6 +140,15 @@ export function PlanosAcaoView({
         </div>
       )}
 
+      {semPessoa > 0 && (
+        <Alert>
+          <AlertDescription>
+            {semPessoa === 1 ? "1 ação aberta está" : `${semPessoa} ações abertas estão`} sem pessoa responsável. Escolha
+            o usuário na coluna Responsável: é por ele que o relatório mensal cobra quem entregou.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {planos.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
@@ -160,7 +181,9 @@ export function PlanosAcaoView({
                       {plano.setor?.nome ?? plano.pesquisa?.titulo ?? (plano.origem ? "" : "—")}
                       {plano.dimensaoCodigo && ` · ${plano.dimensaoCodigo}`}
                     </TableCell>
-                    <TableCell className="text-sm">{plano.responsavelNome ?? "—"}</TableCell>
+                    <TableCell className="text-sm">
+                      <ResponsavelSelect empresaId={empresaId} plano={plano} usuarios={usuarios} />
+                    </TableCell>
                     <TableCell className="text-sm">
                       <span className={vencido(plano) ? "font-medium text-destructive" : undefined}>
                         {formatarData(plano.prazo)}
@@ -221,6 +244,53 @@ function StatusSelect({ empresaId, plano }: { empresaId: string; plano: Plano })
 }
 
 /**
+ * Responsável = usuário do sistema (v1.224.0). Quem ainda não tem pessoa
+ * mostra o que estava escrito (o papel sugerido pelo relatório, como
+ * "Diretoria", ou um nome digitado antes desta versão) como sugestão.
+ */
+function ResponsavelSelect({ empresaId, plano, usuarios }: { empresaId: string; plano: Plano; usuarios: Usuario[] }) {
+  const [salvando, setSalvando] = useState(false);
+  const atual = plano.responsavelId ?? "";
+
+  if (encerrado(plano)) return <span>{plano.responsavelNome ?? "—"}</span>;
+
+  async function mudar(userId: string) {
+    if (userId === atual) return;
+    setSalvando(true);
+    const result = await definirResponsavelPlanoAcao(empresaId, plano.id, userId || null);
+    setSalvando(false);
+    if (result.ok) toast.success(userId ? "Responsável definido." : "Responsável removido.");
+    else toast.error(result.error);
+  }
+
+  // Usuário que saiu da lista (desativado) continua aparecendo como o atual.
+  const foraDaLista = plano.responsavelId && !usuarios.some((u) => u.id === plano.responsavelId);
+  return (
+    <div className="space-y-1">
+      <select
+        key={atual}
+        defaultValue={atual}
+        disabled={salvando}
+        onChange={(e) => mudar(e.target.value)}
+        aria-label={`Responsável por ${plano.titulo}`}
+        className={classeSelect + " w-auto max-w-56" + (atual ? "" : " text-muted-foreground")}
+      >
+        <option value="">Escolher pessoa…</option>
+        {foraDaLista && <option value={plano.responsavelId!}>{plano.responsavelNome ?? "Usuário inativo"}</option>}
+        {usuarios.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.nome}
+          </option>
+        ))}
+      </select>
+      {!plano.responsavelId && plano.responsavelNome && (
+        <div className="text-xs text-muted-foreground">Sugerido: {plano.responsavelNome}</div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Ação vencida: o responsável explica o atraso. O relatório gerencial do mês
  * seguinte mostra o motivo ao lado da cobrança (v1.222.0).
  */
@@ -269,10 +339,12 @@ function MotivoAtrasoDialog({ empresaId, plano }: { empresaId: string; plano: Pl
 function NovoPlanoForm({
   empresaId,
   setores,
+  usuarios,
   onSuccess,
 }: {
   empresaId: string;
   setores: { id: string; nome: string }[];
+  usuarios: Usuario[];
   onSuccess: () => void;
 }) {
   const [state, formAction, isPending] = useActionState(async (prev: ActionResult, fd: FormData) => {
@@ -299,8 +371,15 @@ function NovoPlanoForm({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="responsavelNome">Responsável</Label>
-          <Input id="responsavelNome" name="responsavelNome" placeholder="Nome" />
+          <Label htmlFor="responsavelId">Responsável</Label>
+          <select id="responsavelId" name="responsavelId" defaultValue="" className={classeSelect}>
+            <option value="">Escolher pessoa…</option>
+            {usuarios.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nome}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="space-y-2">
           <Label htmlFor="prazo">Prazo</Label>

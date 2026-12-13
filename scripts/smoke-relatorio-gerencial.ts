@@ -37,6 +37,13 @@ async function planoGravadoECobrado() {
     };
     ok((await registrarPlanoDoRelatorio(escopo, plano)) === 2, "grava as 2 ações na tela de Planos");
     ok((await registrarPlanoDoRelatorio(escopo, plano)) === 0, "rodar de novo no mês não duplica");
+    const gravadas = await prisma.planoAcao.findMany({ where: { empresaId: empresa.id }, select: { responsavelId: true, responsavelNome: true, descricao: true } });
+    ok(gravadas.every((g) => g.responsavelId === null && g.descricao?.includes(`Responsável sugerido: ${g.responsavelNome}`)), "nasce com o papel sugerido, sem pessoa, e a sugestão na descrição");
+    // Na tela, alguém escolhe o usuário da ação esquecida; a entregue fica só com o papel.
+    await prisma.planoAcao.updateMany({
+      where: { empresaId: empresa.id, titulo: "Ação esquecida" },
+      data: { responsavelId: `__smoke_user_${sufixo}`, responsavelNome: "Gestor X" },
+    });
     await prisma.planoAcao.updateMany({
       where: { empresaId: empresa.id, titulo: "Ação entregue" },
       data: { status: "CONCLUIDO", concluidoEm: new Date(Date.UTC(2026, 11, 9)) },
@@ -51,7 +58,8 @@ async function planoGravadoECobrado() {
     ok(cb?.planoDe === "novembro/2026" && cb.total === 2, "relatório seguinte cobra o plano de novembro");
     ok(cb?.entreguesNoPrazo === 1 && cb?.naoEntregues === 1, "1 entregue no prazo, 1 não entregue");
     ok(cb?.porResponsavel[0]?.responsavel === "Gestor X" && cb.porResponsavel[0].atrasadas === 1, "nomeia quem não entregou");
-    ok(cb?.porResponsavel[0]?.conversaIndividual === true && cb?.reconhecimento.includes("Diretoria") === true, "Gestor X vai para conversa individual; Diretoria no reconhecimento");
+    ok(cb?.porResponsavel[0]?.conversaIndividual === true && cb.porResponsavel[0].temPessoa, "Gestor X (com usuário) vai para conversa individual");
+    ok(cb?.reconhecimento.length === 0 && cb.semPessoa === 1, "Diretoria sem pessoa escolhida não entra no reconhecimento e conta como sem pessoa");
     ok(cb?.acoes.find((l) => l.responsavel === "Gestor X")?.motivoAtraso === "Dependia de outra área", "traz o motivo do atraso gravado na tela");
   } finally {
     await prisma.planoAcao.deleteMany({ where: { empresaId: empresa.id } });

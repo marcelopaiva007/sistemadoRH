@@ -114,8 +114,10 @@ ok(situacaoDaAcao({ status: "CONCLUIDO", prazo: prazoNov, concluidoEm: new Date(
 ok(situacaoDaAcao({ status: "CONCLUIDO", prazo: prazoNov, concluidoEm: d(2026, 12, 14) }, HOJE_REL).diasDeAtraso === 4, "concluída 4 dias depois = com atraso de 4 dias");
 ok(situacaoDaAcao({ status: "ABERTO", prazo: prazoNov, concluidoEm: null }, HOJE_REL).situacao === "ATRASADA", "aberta com prazo vencido = não entregue");
 ok(situacaoDaAcao({ status: "EM_ANDAMENTO", prazo: d(2027, 1, 20), concluidoEm: null }, HOJE_REL).situacao === "EM_DIA", "aberta no prazo = em andamento");
-const pl = (titulo: string, resp: string, status: string, prazo: Date, concluidoEm: Date | null, competencia = "2026-11"): PlanoParaCobranca =>
-  ({ titulo, responsavelNome: resp, prazo, status, concluidoEm, motivoDecisao: null, competencia });
+// Por padrão cada nome tem um usuário por trás (escolhido na tela Planos de
+// ação); `semPessoa` simula a ação que ficou só com o papel sugerido.
+const pl = (titulo: string, resp: string, status: string, prazo: Date, concluidoEm: Date | null, competencia = "2026-11", semPessoa = false): PlanoParaCobranca =>
+  ({ titulo, responsavelId: semPessoa ? null : `user:${resp}`, responsavelNome: resp, prazo, status, concluidoEm, motivoDecisao: null, competencia });
 const cob = avaliarEntregas(
   [
     pl("Reunião de gerentes", "Diretoria", "CONCLUIDO", prazoNov, d(2026, 12, 9)),
@@ -140,6 +142,27 @@ ok(rogerio.pctNoPrazo === 0 && rogerio.conversaIndividual, "quem não entregou: 
 ok(cob.reconhecimento.includes("Diretoria") && !cob.reconhecimento.includes("Diretoria + Rogério"), "reconhecimento só para quem entregou tudo no prazo");
 ok(cob.pctTimeNoPrazo !== null && Math.round(cob.pctTimeNoPrazo) === 20, `time: 1 de 5 vencidas no prazo = 20% (${cob.pctTimeNoPrazo})`);
 ok(avaliarEntregas([], "2026-11", HOJE_REL) === null, "sem plano anterior, sem cobrança");
+ok(cob.semPessoa === 0 && cob.porResponsavel.every((r) => r.temPessoa), "com todo mundo escolhido, nenhuma ação sem pessoa");
+
+console.log("\nPapel sem pessoa escolhida (v1.224.0)\n");
+const mista = avaliarEntregas(
+  [
+    pl("Ação do RH sem dono", "RH", "ABERTO", prazoNov, null, "2026-11", true),
+    pl("Outra do RH sem dono", "RH", "CONCLUIDO", prazoNov, d(2026, 12, 1), "2026-11", true),
+    pl("Ação da Ana", "Ana", "ABERTO", prazoNov, null),
+    pl("Ação do usuário chamado RH", "RH", "CONCLUIDO", prazoNov, d(2026, 12, 1)),
+  ],
+  "2026-11",
+  HOJE_REL,
+)!;
+const papelRH = mista.porResponsavel.find((r) => r.responsavel === "RH" && !r.temPessoa)!;
+const pessoaRH = mista.porResponsavel.find((r) => r.responsavel === "RH" && r.temPessoa)!;
+ok(papelRH && pessoaRH && mista.porResponsavel.length === 3, "papel \"RH\" e usuário chamado RH ficam em linhas separadas");
+ok(papelRH.pctNoPrazo === 50 && !papelRH.conversaIndividual, "papel abaixo de 70% não vai para conversa individual (não é gente)");
+ok(mista.porResponsavel.find((r) => r.responsavel === "Ana")!.conversaIndividual, "pessoa abaixo de 70% vai");
+ok(mista.reconhecimento.length === 1 && mista.reconhecimento[0] === "RH" && pessoaRH.pctNoPrazo === 100, "reconhecimento só para pessoa");
+ok(mista.semPessoa === 2, `conta as ações sem pessoa (${mista.semPessoa})`);
+ok(mista.acoes.filter((l) => !l.temPessoa).length === 2, "a linha da ação diz se tem pessoa");
 ok(chaveOrigemDaAcao("2026-12", ["b", "a"], "x") === chaveOrigemDaAcao("2026-12", ["a", "b"], "x"), "chave do escopo não depende da ordem");
 
 const plano = planoDeAcao({ ...base, cobranca: cob }, new Date(Date.UTC(2027, 0, 1)));
