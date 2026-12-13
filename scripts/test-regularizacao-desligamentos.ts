@@ -91,6 +91,23 @@ ok(s.causaNova === "FIM_CONTRATO" && s.setorNovo === null && !s.setorSemDeducao,
 ok(plano.causaPeloMotivo === 2 && plano.causaSemRegistro === 2, `contagem das causas (${plano.causaPeloMotivo} pelo motivo, ${plano.causaSemRegistro} sem registro)`);
 ok(plano.setorDeduzido === 2 && plano.setorSemDeducao === 1, `contagem dos setores (${plano.setorDeduzido} deduzidos, ${plano.setorSemDeducao} sem dedução)`);
 
+console.log("\nCargo falso (\"Demitidos\") não deduz setor\n");
+const falso = planejarRegularizacao(
+  [ficha("cargo-demitidos", { posicaoNome: "Demitidos" })],
+  [ref("d1", "e1", "Demitidos", "s-tec", "Área Técnica"), ref("d2", "e1", "Demitidos", "s-tec", "Área Técnica"), ref("d3", "e1", "DEMITIDOS", "s-tec", "Área Técnica")],
+  setores,
+  PRIMEIRO_DESLIGAMENTO_COBRADO,
+);
+ok(falso.acoes[0].setorNovo === null && falso.acoes[0].setorSemDeducao, "ficha com cargo 'Demitidos' não ganha setor, mesmo com 3 'Demitidos' na Área Técnica");
+ok(falso.acoes[0].descricao.includes("não tem cargo registrado"), "a ficha diz que o cargo também não estava registrado");
+const naoVota = planejarRegularizacao(
+  [ficha("tecnico", {})],
+  [ref("t1", "e1", "Técnico de Campo", "s-ven", "Vendas"), ref("t2", "e1", "Técnico de Campo", "s-ven", "Vendas"), ref("x1", "e1", "Demitidos", "s-tec", "Área Técnica")],
+  setores,
+  PRIMEIRO_DESLIGAMENTO_COBRADO,
+);
+ok(naoVota.acoes[0].setorNovo?.id === "s-ven", "quem tem cargo 'Demitidos' não vota na dedução dos outros");
+
 console.log("\nCausa 'sem registro' fora do formulário\n");
 ok(!ehCausaDesligamento(CAUSA_SEM_REGISTRO), "desligamento NOVO não aceita 'sem registro'");
 ok(ehCausaOuSemRegistro(CAUSA_SEM_REGISTRO) && ehCausaOuSemRegistro("DESEMPENHO") && !ehCausaOuSemRegistro("XYZ"), "correção de ficha aceita manter 'sem registro'");

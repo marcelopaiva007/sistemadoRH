@@ -27,6 +27,18 @@ import { ehSetorSemSetor } from "@/lib/retrato-desligamento";
 import { ehTransferencia } from "@/lib/transferencia";
 
 export const MIN_PESSOAS_NO_CARGO = 2;
+
+/**
+ * Cargos que não são função nenhuma: a importação de 2026 pôs quem já tinha
+ * saído no cargo "Demitidos" (além do setor "Demitidos"). Deduzir setor por
+ * esse "cargo" é ruído — achava "maioria" entre outras pessoas igualmente sem
+ * função (bug da v1.223.0, pego na prévia de 13/12/2026 antes de qualquer
+ * gravação). Ficha com cargo assim não tem setor deduzido, e quem tem cargo
+ * assim não vota.
+ */
+export function ehCargoSemCargo(nome: string): boolean {
+  return ehSetorSemSetor(nome);
+}
 export const MIN_PARTICIPACAO_DO_SETOR = 0.6;
 
 export type FichaParaRegularizar = {
@@ -99,8 +111,11 @@ export function setorPeloCargo(
   referencias: ReferenciaDeCargo[],
   setores: SetorDaEmpresa[],
 ): { id: string; nome: string; explicacao: string } | null {
+  if (ehCargoSemCargo(f.posicaoNome)) return null;
   const cargo = norm(f.posicaoNome);
-  const mesmos = referencias.filter((r) => r.id !== f.id && norm(r.posicaoNome) === cargo && !ehSetorSemSetor(r.setorNome));
+  const mesmos = referencias.filter(
+    (r) => r.id !== f.id && !ehCargoSemCargo(r.posicaoNome) && norm(r.posicaoNome) === cargo && !ehSetorSemSetor(r.setorNome),
+  );
 
   const doCnpj = maioria(mesmos.filter((r) => r.empresaId === f.empresaId).map((r) => ({ ...r, chave: r.setorId })));
   if (doCnpj) {
@@ -157,7 +172,11 @@ export function planejarRegularizacao(
         partes.push(`setor ${deduzido.nome} deduzido pelo cargo (${deduzido.explicacao})`);
       } else {
         setorSemDeducao = true;
-        partes.push(`setor sem registro — sem maioria clara entre quem tem o cargo ${f.posicaoNome}`);
+        partes.push(
+          ehCargoSemCargo(f.posicaoNome)
+            ? "setor sem registro — a ficha também não tem cargo registrado"
+            : `setor sem registro — sem maioria clara entre quem tem o cargo ${f.posicaoNome}`,
+        );
       }
     }
     acoes.push({
