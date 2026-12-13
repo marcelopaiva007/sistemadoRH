@@ -26,6 +26,19 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.220.0",
+    data: "13/12/2026",
+    horario: "10:30",
+    titulo: "Alertas do RH viram um único e-mail por mês",
+    itens: [
+      "Os alertas de desligamentos concentrados, plano de ação vencido e taxa de resposta baixa deixam de chegar um e-mail por alerta, todo dia. Agora cada pessoa recebe um único resumo mensal, no início do mês, com tudo junto.",
+      "Desligamentos concentrados: o resumo lista quem saiu, a data, o gestor e a causa da saída (ou avisa quando a causa não foi informada).",
+      "Cada bloco traz link direto para a tela: Desligamentos ou Central de Sinais da empresa.",
+      "Remetente neutro: \"Sistema do RH\", sem nome de marca.",
+      "A verificação continua diária e o acompanhamento do dia a dia segue na Central de Sinais. Mês sem situação em aberto não gera e-mail.",
+    ],
+  },
+  {
     versao: "1.219.0",
     data: "08/12/2026",
     titulo: "Link de vínculo do Telegram, portal sem \"link já usado\", convites pelo Telegram sem teto e CEP automático",

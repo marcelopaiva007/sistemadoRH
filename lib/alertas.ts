@@ -8,13 +8,12 @@
 // de gestor ou pesquisas que ainda não existem (P06/P11/P15) — ficam pra
 // quando essas fases existirem.
 //
-// Dedup: cada alerta chama sendEmail com uma `chave` — a mesma infra que já
-// evita reenviar convite/lembrete duplicado (lib/email.ts, tabela
-// EmailEnviado) evita alertar a mesma pessoa duas vezes NO MESMO DIA pelo
-// mesmo evento, sem precisar de tabela nova. Enquanto a situação persistir
-// (plano continua vencido, área continua com resposta baixa), o alerta volta
-// no dia seguinte — de propósito: "ainda não resolvido" é informação válida
-// todo dia, não só na primeira vez.
+// E-mail: desde 13/12/2026 (v1.220.0) as checagens NÃO enviam nada. Cada uma
+// devolve `itens` (a situação + quem deve saber dela) e o cron junta tudo num
+// ÚNICO resumo mensal por pessoa (lib/alertas-resumo-mensal.ts). Antes saía um
+// e-mail por alerta, todo dia, repetindo a mesma frase enquanto a situação
+// persistia — o CEO pediu menos alertas e tudo num e-mail só. A detecção
+// diária continua: é ela que alimenta a Central de Sinais (`candidatos`).
 //
 // `cliente` (default `prisma`) aceita um `tx` de transação — é o que deixa
 // isto testável com o mesmo padrão de rollback dos outros smokes
@@ -24,8 +23,8 @@
 // detecção de propósito: se a query mudasse aqui e não na Central, o e-mail e
 // o cartão contariam histórias diferentes sobre o mesmo fato.
 import { prisma, type Cliente } from "@/lib/prisma";
-import { sendEmail } from "@/lib/email";
 import { formatarData, hojeUTC } from "@/lib/datas";
+import { causaDesligamentoLabel } from "@/lib/constants-dp";
 import { buscarDestinatarios } from "@/lib/pesquisa-notificacoes";
 import { planoAcaoVencidoWhere } from "@/lib/pendencias";
 import type { CandidatoSinal } from "@/lib/sinais";
@@ -39,12 +38,26 @@ const TAXA_RESPOSTA_MINIMA_PCT = 60;
 const DESLIGAMENTOS_MINIMOS_90D = 3;
 const JANELA_DESLIGAMENTOS_DIAS = 90;
 
+export type TipoItemAlerta = "AL08" | "AL09" | "AL10";
+
+/** Uma situação para o resumo mensal: o que aconteceu, onde, e quem deve saber. */
+export type ItemAlerta = {
+  tipo: TipoItemAlerta;
+  empresaId: string;
+  empresaNome: string;
+  /** Frase principal (a mesma do cartão da Central de Sinais). */
+  titulo: string;
+  /** Linhas de detalhe — no AL10, uma por pessoa desligada. */
+  detalhes: string[];
+  destinatarios: { email: string | null; nome: string }[];
+};
+
 export type ResultadoAlertas = {
   avaliados: number;
-  disparados: number;
-  erros: number;
-  /** As mesmas situações dos e-mails, prontas para `registrarSinais` — mesmo que o envio falhe, o sinal existe. */
+  /** As mesmas situações do resumo mensal, prontas para `registrarSinais`. */
   candidatos: CandidatoSinal[];
+  /** Situações para o resumo mensal por e-mail (lib/alertas-resumo-mensal.ts). */
+  itens: ItemAlerta[];
 };
 
 async function destinatarioGestorDoSetor(
@@ -57,36 +70,6 @@ async function destinatarioGestorDoSetor(
     select: { user: { select: { email: true, nome: true } } },
   });
   return vinculo?.user.email ? [{ email: vinculo.user.email, nome: vinculo.user.nome }] : [];
-}
-
-async function enviarAlerta(opts: {
-  chave: string;
-  assunto: string;
-  mensagem: string;
-  destinatarios: { email: string | null; nome: string }[];
-  empresaId?: string | null;
-  marcaNome?: string | null;
-}): Promise<{ disparados: number; erros: number }> {
-  let disparados = 0;
-  let erros = 0;
-  // Um e-mail por pessoa: a chave leva o endereço embutido de propósito,
-  // senão o dedupe do primeiro destinatário do dia silenciaria os outros.
-  for (const d of opts.destinatarios) {
-    if (!d.email) continue;
-    const resultado = await sendEmail({
-      to: d.email,
-      subject: opts.assunto,
-      text: opts.mensagem,
-      html: `<p>${opts.mensagem}</p>`,
-      origem: "ALERTA_RH",
-      empresaId: opts.empresaId,
-      marcaNome: opts.marcaNome,
-      chave: `${opts.chave}:${d.email}`,
-    });
-    if (resultado.ok) disparados++;
-    else erros++;
-  }
-  return { disparados, erros };
 }
 
 /**
@@ -118,9 +101,8 @@ export async function verificarPlanosDeAcaoVencidos(
     },
   });
 
-  let disparados = 0;
-  let erros = 0;
   const candidatos: CandidatoSinal[] = [];
+  const itens: ItemAlerta[] = [];
   for (const plano of vencidos) {
     const [diretoria, gestor] = await Promise.all([
       buscarDestinatarios(plano.empresaId, cliente),
@@ -146,18 +128,17 @@ export async function verificarPlanosDeAcaoVencidos(
       gravidade: "ALTA",
     });
 
-    const resultado = await enviarAlerta({
-      chave: `alerta:AL09:${plano.id}`,
-      assunto: "[RH] Alerta: plano de ação vencido",
-      mensagem,
+    itens.push({
+      tipo: "AL09",
       empresaId: plano.empresaId,
+      empresaNome: plano.empresa.nome,
+      titulo: mensagem,
+      detalhes: [],
       destinatarios: [...diretoria, ...gestor],
     });
-    disparados += resultado.disparados;
-    erros += resultado.erros;
   }
 
-  return { avaliados: vencidos.length, disparados, erros, candidatos };
+  return { avaliados: vencidos.length, candidatos, itens };
 }
 
 /** AL10 — 3+ desligamentos no mesmo setor nos últimos 90 dias. */
@@ -176,22 +157,56 @@ export async function verificarDesligamentosConcentrados(
       // vazio — e esse é a maioria do histórico.
       OR: [{ motivoDesligamento: null }, { motivoDesligamento: { not: MOTIVO_TRANSFERENCIA } }],
     },
-    select: { empresaId: true, setorId: true, setor: { select: { nome: true } } },
+    select: {
+      empresaId: true,
+      setorId: true,
+      nome: true,
+      dataDesligamento: true,
+      causaDesligamento: true,
+      setor: { select: { nome: true } },
+      empresa: { select: { nome: true } },
+      supervisor: { select: { nome: true } },
+    },
+    orderBy: { dataDesligamento: "asc" },
   });
 
-  const porSetor = new Map<string, { empresaId: string; setorId: string; setorNome: string; count: number }>();
+  type Setor = {
+    empresaId: string;
+    empresaNome: string;
+    setorId: string;
+    setorNome: string;
+    count: number;
+    pessoas: string[];
+  };
+  const porSetor = new Map<string, Setor>();
   for (const c of desligados) {
     const chave = `${c.empresaId}:${c.setorId}`;
+    // Quem saiu, quando, de qual gestor e por quê — o resumo mensal precisa
+    // dizer isso sem obrigar a abrir o sistema (pedido do CEO, 13/12/2026).
+    const quando = c.dataDesligamento ? formatarData(c.dataDesligamento) : "data não informada";
+    const gestor = c.supervisor?.nome ?? "gestor não informado";
+    const causa = c.causaDesligamento ? causaDesligamentoLabel(c.causaDesligamento) : "causa não informada";
+    const linha = `${c.nome} — saiu em ${quando} · gestor: ${gestor} · causa: ${causa}`;
     const atual = porSetor.get(chave);
-    if (atual) atual.count++;
-    else porSetor.set(chave, { empresaId: c.empresaId, setorId: c.setorId, setorNome: c.setor.nome, count: 1 });
+    if (atual) {
+      atual.count++;
+      atual.pessoas.push(linha);
+    } else {
+      porSetor.set(chave, {
+        empresaId: c.empresaId,
+        empresaNome: c.empresa.nome,
+        setorId: c.setorId,
+        setorNome: c.setor.nome,
+        count: 1,
+        pessoas: [linha],
+      });
+    }
   }
 
   const emRisco = [...porSetor.values()].filter((s) => s.count >= DESLIGAMENTOS_MINIMOS_90D);
 
-  let disparados = 0;
-  let erros = 0;
   const candidatos: CandidatoSinal[] = [];
+  const itens: ItemAlerta[] = [];
   for (const setor of emRisco) {
     const diretoria = await buscarDestinatarios(setor.empresaId, cliente);
     const mensagem = `${setor.count} desligamentos no setor "${setor.setorNome}" nos últimos ${JANELA_DESLIGAMENTOS_DIAS} dias — turnover concentrado, vale investigar.`;
@@ -213,31 +228,29 @@ export async function verificarDesligamentosConcentrados(
       gravidade: "ALTA",
     });
 
-    const resultado = await enviarAlerta({
-      chave: `alerta:AL10:${setor.setorId}`,
-      assunto: "[RH] Alerta: desligamentos concentrados numa área",
-      mensagem,
+    itens.push({
+      tipo: "AL10",
       empresaId: setor.empresaId,
+      empresaNome: setor.empresaNome,
+      titulo: mensagem,
+      detalhes: setor.pessoas,
       destinatarios: diretoria,
     });
-    disparados += resultado.disparados;
-    erros += resultado.erros;
   }
 
-  return { avaliados: porSetor.size, disparados, erros, candidatos };
+  return { avaliados: porSetor.size, candidatos, itens };
 }
 
 /** AL08 — taxa de resposta abaixo de 60% num setor, com pesquisa ainda ativa (janela aberta). */
 export async function verificarTaxaRespostaBaixa(cliente: Cliente = prisma): Promise<ResultadoAlertas> {
   const pesquisasAtivas = await cliente.pesquisa.findMany({
     where: { status: "ACTIVE" },
-    select: { id: true, empresaId: true, titulo: true },
+    select: { id: true, empresaId: true, titulo: true, empresa: { select: { nome: true } } },
   });
 
   let avaliados = 0;
-  let disparados = 0;
-  let erros = 0;
   const candidatos: CandidatoSinal[] = [];
+  const itens: ItemAlerta[] = [];
 
   for (const pesquisa of pesquisasAtivas) {
     const tokens = await cliente.surveyToken.findMany({
@@ -282,17 +295,16 @@ export async function verificarTaxaRespostaBaixa(cliente: Cliente = prisma): Pro
         gravidade: "ATENCAO",
       });
 
-      const resultado = await enviarAlerta({
-        chave: `alerta:AL08:${pesquisa.id}:${setorId}`,
-        assunto: "[RH] Alerta: taxa de resposta baixa",
-        mensagem,
+      itens.push({
+        tipo: "AL08",
         empresaId: pesquisa.empresaId,
+        empresaNome: pesquisa.empresa.nome,
+        titulo: mensagem,
+        detalhes: [],
         destinatarios: [...diretoria, ...gestor],
       });
-      disparados += resultado.disparados;
-      erros += resultado.erros;
     }
   }
 
-  return { avaliados, disparados, erros, candidatos };
+  return { avaliados, candidatos, itens };
 }

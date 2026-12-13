@@ -1,14 +1,17 @@
-// Motor de alertas (fase 3, lib/alertas.ts) — roda 1×/dia. Cada checagem
-// dispara e-mail com dedupe diário (ver lib/alertas.ts para o porquê disso
-// ser "de novo todo dia" e não "só uma vez").
+// Motor de alertas (fase 3, lib/alertas.ts) — roda 1×/dia. A detecção é
+// diária; o e-mail, desde 13/12/2026 (v1.220.0), é um RESUMO MENSAL único por
+// pessoa, enviado no início do mês (lib/alertas-resumo-mensal.ts). Disparo
+// manual com `?resumo=agora` manda o resumo fora da janela dos dias 1–7 — mas
+// nunca duas vezes no mesmo mês.
 //
 // Desde a Central de Sinais, a mesma passada também PERSISTE: cada situação
 // detectada (dos 3 alertas E do radar de desvio) vira/atualiza um `Sinal`,
 // que é onde dono, prazo e desfecho ficam registrados (lib/sinais.ts). O
-// e-mail continua saindo — é o toque no ombro; o sinal é a memória.
+// e-mail mensal é o toque no ombro; o sinal é a memória.
 
 import { NextRequest, NextResponse } from "next/server";
 import { verificarPlanosDeAcaoVencidos, verificarDesligamentosConcentrados, verificarTaxaRespostaBaixa, type ResultadoAlertas } from "@/lib/alertas";
+import { enviarResumoMensalDeAlertas } from "@/lib/alertas-resumo-mensal";
 import { coletarCandidatosDeAnomalias, registrarSinais } from "@/lib/sinais-registro";
 import { deveRodarAgora, origemAutorizacao } from "@/lib/cron-horario";
 
@@ -18,7 +21,7 @@ export const maxDuration = 60;
 // O JSON de resposta é log de operação: os candidatos completos iriam
 // duplicados (já estão no banco) e com frase inteira — só as contagens dizem
 // se a rodada foi saudável.
-const resumo = (r: ResultadoAlertas) => ({ avaliados: r.avaliados, disparados: r.disparados, erros: r.erros });
+const resumo = (r: ResultadoAlertas) => ({ avaliados: r.avaliados, situacoes: r.itens.length });
 
 export async function GET(req: NextRequest) {
   const origem = origemAutorizacao(req);
@@ -47,8 +50,14 @@ export async function GET(req: NextRequest) {
     ...anomalias,
   ]);
 
+  const resumoMensal = await enviarResumoMensalDeAlertas(
+    [...desligamentos.itens, ...planosVencidos.itens, ...taxaResposta.itens],
+    { forcar: req.nextUrl.searchParams.get("resumo") === "agora" },
+  );
+
   return NextResponse.json({
     ok: true,
+    resumoMensal,
     AL09_planosVencidos: resumo(planosVencidos),
     AL10_desligamentosConcentrados: resumo(desligamentos),
     AL08_taxaRespostaBaixa: resumo(taxaResposta),
