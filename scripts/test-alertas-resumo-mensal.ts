@@ -98,6 +98,21 @@ const base: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" | "cobranca"> = {
   sinais: { criticos: 1, altos: 4, atencao: 2, parados: 3 },
   vagasAbertas: { vagas: 3, posicoes: 5 },
   enps: { geral: { score: -12, respostas: 60, zona: "Crítica" }, pesquisas: 4 },
+  indicadores: {
+    absenteismo: { mes: { diasFalta: 63, pct: 4.2 }, mesAnterior: { diasFalta: 30, pct: 2 }, registradas12m: 40 },
+    bonsDesempenhos: {
+      mes: [{ nome: "Paula Lima", setor: "Vendas", nota: 4.5, potencial: "ALTO" }],
+      saidasNoMes: 15,
+      avaliadasNoMes: 6,
+      doze: { saidas: 90, avaliadas: 40, bons: 9 },
+    },
+    quadroContraNegocio: { ano: 2026, emAndamento: false, crescimentoQuadroPct: 12, crescimentoFaturamentoPct: 5, crescimentoClientesPct: 8 },
+  },
+};
+const indicadoresNeutros = {
+  absenteismo: { mes: { diasFalta: 0, pct: 0 }, mesAnterior: { diasFalta: 0, pct: 0 }, registradas12m: 0 },
+  bonsDesempenhos: { mes: [], saidasNoMes: 0, avaliadasNoMes: 0, doze: { saidas: 0, avaliadas: 0, bons: 0 } },
+  quadroContraNegocio: null,
 };
 const pontos = pontosDeAtencao(base);
 ok(pontos[0].startsWith("Turnover em 2026: 22%") && pontos[0].includes("R$"), `1º ponto é o placar do ano: ${pontos[0]}`);
@@ -106,6 +121,11 @@ ok(pontos.some((x) => x.includes("a pedido")), "aponta maioria a pedido");
 ok(pontos.some((x) => x.includes("antes de 90 dias")), "aponta contratação errada");
 ok(pontos.some((x) => x.includes("eNPS negativo")), "aponta eNPS negativo");
 ok(pontos.some((x) => x.includes("férias vencidas")), "aponta férias vencidas");
+ok(pontos.some((x) => x.startsWith("Perda de bons desempenhos: 1 pessoa saiu") && x.includes("Paula Lima (Vendas, nota 4,5, potencial alto)")), "aponta a perda de bom desempenho, com nome");
+ok(pontos.some((x) => x.startsWith("Absenteísmo de 4,2%") && x.includes("2% no mês anterior")), "aponta absenteísmo acima de 3%, com o mês anterior");
+ok(pontos.some((x) => x.includes("Quadro crescendo mais que o negócio em 2026") && x.includes("12%") && x.includes("5%")), "aponta quadro crescendo mais que o faturamento");
+const semAusencias = pontosDeAtencao({ ...base, indicadores: { ...base.indicadores, absenteismo: { ...base.indicadores.absenteismo, registradas12m: 0 } } });
+ok(!semAusencias.some((x) => x.startsWith("Absenteísmo")), "sem ausências lançadas no ano, não acusa absenteísmo (0 não quer dizer nada)");
 console.log("\nCobrança do plano anterior\n");
 const HOJE_REL = new Date(Date.UTC(2027, 0, 1, 12));
 const d = (a: number, m: number, dia: number) => new Date(Date.UTC(a, m - 1, dia));
@@ -174,12 +194,16 @@ ok(plano.some((x) => x.acao.startsWith("Conversa individual com Rogério")), "a�
 ok(plano.some((x) => x.acao.includes("30, 60 e 90 dias")), "ação de contratação errada");
 ok(plano.some((x) => x.acao.includes("férias vencidas") && x.prazo === "até 16/01/2027"), "ação de férias vencidas em 15 dias");
 ok(plano.some((x) => x.acao.includes("Central de Sinais")), "ação para os sinais parados");
-const verde = planoDeAcao({ ...base, placar: { ...base.placar, faixa: "verde" }, rankingGestores: [], pedidosNoMes: 0, contratacao12m: { ...base.contratacao12m, saidasAte90: 0 }, enps: { geral: null, pesquisas: 0 }, pendencias: [], sinais: { criticos: 0, altos: 0, atencao: 0, parados: 0 }, semCausaNoMes: 0 }, new Date());
+ok(["bons-desempenhos", "absenteismo", "quadro-negocio"].every((c) => plano.some((x) => x.chave === c)), "plano ganha as ações de bons desempenhos, absenteísmo e quadro contra o negócio");
+const verde = planoDeAcao({ ...base, placar: { ...base.placar, faixa: "verde" }, rankingGestores: [], pedidosNoMes: 0, contratacao12m: { ...base.contratacao12m, saidasAte90: 0 }, enps: { geral: null, pesquisas: 0 }, pendencias: [], sinais: { criticos: 0, altos: 0, atencao: 0, parados: 0 }, semCausaNoMes: 0, indicadores: indicadoresNeutros }, new Date());
 ok(verde.length === 0, "mês sem problema não gera ação");
 const painel: Panorama = { ...base, cobranca: cob, pontosDeAtencao: pontosDeAtencao({ ...base, cobranca: cob }), planoDeAcao: plano };
 const rp = renderizarPanorama(painel, "https://rh.exemplo.com/rh/emp1/desligamentos");
 ok(rp.html.includes("Quem saiu em dezembro/2026") && rp.html.includes("Rogério") && rp.html.includes("45 dias"), "lista quem saiu com gestor e tempo de casa");
 ok(rp.html.includes("Gestores com turnover acima da meta"), "ranking de gestores");
+ok(rp.html.includes("Indicadores de pessoas") && rp.html.includes("4,2%") && rp.html.includes("9 de 40 saídas avaliadas"), "seção Indicadores de pessoas no e-mail");
+const rpVazio = renderizarPanorama({ ...painel, indicadores: indicadoresNeutros }, null);
+ok(rpVazio.html.includes("sem ausências registradas no sistema") && rpVazio.html.includes("nenhuma saída no mês"), "sem dado, o e-mail diz que não há dado em vez de mostrar 0%");
 const comPainel = montarResumo("Marcelo", grupos.get("diretor@exemplo.com")!.itens, 2027, 1, { dados: painel, ...rp });
 ok(comPainel.assunto.startsWith("[RH] Relatório gerencial de RH — dezembro/2026"), `assunto gerencial: ${comPainel.assunto}`);
 ok(comPainel.html.indexOf("Cobrança do plano de ação de novembro/2026") < comPainel.html.indexOf("Plano de ação sugerido"), "cobrança do plano anterior antes do plano novo");

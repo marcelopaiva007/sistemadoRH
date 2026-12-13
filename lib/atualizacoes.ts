@@ -26,6 +26,17 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.225.0",
+    data: "13/12/2026",
+    horario: "12:45",
+    titulo: "Relatório gerencial: absenteísmo, perda de bons desempenhos e quadro contra o negócio",
+    itens: [
+      "Nova seção \"Indicadores de pessoas\" no relatório mensal. Absenteísmo do mês = dias de falta aprovada e não abonada ÷ (quadro médio × dias do mês), comparado com o mês anterior. Acima de 3%, vira ponto de atenção e ação no plano. Sem nenhuma ausência lançada no ano, o relatório diz isso em vez de mostrar 0%.",
+      "Perda de bons desempenhos: quem saiu no mês com a última avaliação de gestor na faixa Alta (nota ≥ 3,75) ou potencial Alto, com nome e setor, e a conta dos 12 meses. O relatório diz quantas saídas tinham avaliação, para o número não parecer maior do que a base permite.",
+      "Quadro contra o negócio: crescimento da equipe no ano ao lado do crescimento do faturamento e dos clientes que a diretoria informa em Desligamentos → Comparações. Equipe crescendo mais de 2 pontos acima do faturamento vira ponto de atenção e ação para a diretoria.",
+    ],
+  },
+  {
     versao: "1.224.0",
     data: "13/12/2026",
     horario: "12:15",
