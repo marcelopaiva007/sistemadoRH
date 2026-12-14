@@ -243,7 +243,7 @@ export function SolicitacoesPontoCard({ podeAbrirAnexo = false }: { podeAbrirAne
               className="w-full min-h-[64px] text-sm border rounded-md p-2 bg-background"
               required
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Nada muda automaticamente: o pedido vai para o RH, que aprova ou recusa.
             </p>
           </div>
@@ -262,7 +262,7 @@ export function SolicitacoesPontoCard({ podeAbrirAnexo = false }: { podeAbrirAne
               onChange={(e) => setAnexo(e.target.files?.[0] ?? null)}
               className="w-full text-xs file:mr-2 file:rounded-md file:border file:bg-background file:px-2 file:py-1"
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Print do erro, foto do comprovante, declaração… Foto ou PDF, até 4 MB. Depois de enviado, o anexo
               não pode ser trocado. Só você e o RH conseguem abrir.
             </p>

@@ -55,7 +55,7 @@ function AvatarIniciais({ nome, id }: { nome: string; id: string }) {
   const cor = cores[codigo % cores.length];
   return (
     <Avatar size="sm">
-      <AvatarFallback className={cn("text-[10px] font-semibold", cor)}>
+      <AvatarFallback className={cn("text-xs font-semibold", cor)}>
         {iniciais.toUpperCase()}
       </AvatarFallback>
     </Avatar>

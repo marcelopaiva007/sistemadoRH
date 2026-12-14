@@ -100,7 +100,7 @@ export function AdminTopbar({
           className="flex shrink-0 items-center gap-2"
         >
           <FastmaiLogo className="text-[17px] text-background" />
-          <span className="bg-primary px-1.5 py-1 text-[10px] leading-none font-extrabold tracking-[0.08em] text-primary-foreground uppercase">
+          <span className="bg-primary px-1.5 py-1 text-xs leading-none font-extrabold tracking-[0.08em] text-primary-foreground uppercase">
             Gestão
           </span>
         </Link>
@@ -117,13 +117,13 @@ export function AdminTopbar({
             >
               <span
                 aria-hidden
-                className="flex size-7 shrink-0 items-center justify-center bg-background text-[11px] leading-none font-extrabold text-foreground"
+                className="flex size-7 shrink-0 items-center justify-center bg-background text-xs leading-none font-extrabold text-foreground"
               >
                 {iniciais(nome)}
               </span>
               <span className="hidden min-w-0 md:block">
                 <span className="block max-w-44 truncate text-[13px] leading-tight font-semibold">{nome}</span>
-                <span className="block truncate text-[11px] leading-tight text-background/70">
+                <span className="block truncate text-xs leading-tight text-background/70">
                   Administrador FASTMAI
                   <span className="font-mono"> · {versaoCurta}</span>
                 </span>
@@ -143,7 +143,7 @@ export function AdminTopbar({
                 Sair
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <div className="px-1.5 py-1 font-mono text-[11px] text-muted-foreground">{versao}</div>
+              <div className="px-1.5 py-1 font-mono text-xs text-muted-foreground">{versao}</div>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

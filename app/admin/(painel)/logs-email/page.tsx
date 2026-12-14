@@ -402,7 +402,7 @@ export default async function LogsEmailPage({ searchParams }: Props) {
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-600">
-            <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-4 py-3 whitespace-nowrap">Data/Hora (BRT)</th>
                 <th className="px-4 py-3 whitespace-nowrap">Destinatário</th>
@@ -430,14 +430,14 @@ export default async function LogsEmailPage({ searchParams }: Props) {
 
                   return (
                     <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-3 font-mono text-[11px] whitespace-nowrap text-slate-700">
+                      <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-slate-700">
                         {formatarDataHoraBrasilia(log.enviadoEm)}
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
                         {log.para}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                        <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                           {rotuloOrigem}
                         </span>
                       </td>
@@ -449,7 +449,7 @@ export default async function LogsEmailPage({ searchParams }: Props) {
                           <span>
                             {log.marcaNome ?? "—"}
                             {log.empresaId ? (
-                              <span className="text-[10px] text-slate-400 block font-mono">
+                              <span className="text-xs text-slate-400 block font-mono">
                                 {log.empresaId}
                               </span>
                             ) : null}
@@ -461,11 +461,11 @@ export default async function LogsEmailPage({ searchParams }: Props) {
                       <td className="px-4 py-3 whitespace-nowrap">{badgeStatus(status)}</td>
                       <td className="px-4 py-3 max-w-sm text-slate-500">
                         {log.erro ? (
-                          <span className="text-red-700 block text-[11px] leading-tight" title={log.erro}>
+                          <span className="text-red-700 block text-xs leading-tight" title={log.erro}>
                             {log.erro}
                           </span>
                         ) : log.chave ? (
-                          <span className="text-[10px] text-slate-400 font-mono block truncate" title={log.chave}>
+                          <span className="text-xs text-slate-400 font-mono block truncate" title={log.chave}>
                             chave: {log.chave}
                           </span>
                         ) : (

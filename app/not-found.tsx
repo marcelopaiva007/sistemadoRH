@@ -27,7 +27,7 @@ export const metadata = { title: "Endereço não encontrado | FASTMAI" };
 export default function NaoEncontrado() {
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 p-6">
-      <p className="font-mono text-[11px] tracking-[.08em] text-muted-foreground uppercase">
+      <p className="font-mono text-xs tracking-[.08em] text-muted-foreground uppercase">
         Erro 404
       </p>
       <h1>Este endereço não existe</h1>

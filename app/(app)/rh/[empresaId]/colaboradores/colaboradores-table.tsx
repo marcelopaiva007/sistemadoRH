@@ -288,7 +288,7 @@ function AvatarIniciais({ nome, id, ativo }: { nome: string; id: string; ativo: 
   const cor = cores[codigo % cores.length];
   return (
     <Avatar size="sm" className={cn(ativo ? "" : "grayscale opacity-60", "")}>
-      <AvatarFallback className={cn("text-[10px] font-semibold", cor)}>
+      <AvatarFallback className={cn("text-xs font-semibold", cor)}>
         {iniciais.toUpperCase()}
       </AvatarFallback>
     </Avatar>

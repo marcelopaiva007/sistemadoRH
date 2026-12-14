@@ -127,7 +127,7 @@ export function AssistenteView({
                     <div className="mt-2 flex flex-wrap items-center gap-1">
                       <Wrench className="size-3 text-muted-foreground" />
                       {t.ferramentas.map((f) => (
-                        <Badge key={f} variant="secondary" className="text-[10px]">
+                        <Badge key={f} variant="secondary" className="text-xs">
                           {f}
                         </Badge>
                       ))}

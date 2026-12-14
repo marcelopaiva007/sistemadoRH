@@ -161,7 +161,7 @@ export function BuscaGlobal({
       >
         <Search className="size-4 shrink-0" />
         <span className="hidden flex-1 truncate text-left 2xl:inline">Buscar tela ou pessoa</span>
-        <kbd className="hidden border border-border px-1 font-mono text-[10px] 2xl:inline">Ctrl K</kbd>
+        <kbd className="hidden border border-border px-1 font-mono text-xs 2xl:inline">Ctrl K</kbd>
       </button>
 
       <Dialog
@@ -192,7 +192,7 @@ export function BuscaGlobal({
               aria-activedescendant={itens[selecionado] ? `busca-${itens[selecionado].chave}` : undefined}
               className="h-12 w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
             />
-            <kbd className="border border-border px-1 font-mono text-[10px] text-muted-foreground">Esc</kbd>
+            <kbd className="border border-border px-1 font-mono text-xs text-muted-foreground">Esc</kbd>
           </div>
           <ul ref={listaRef} role="listbox" className="max-h-[50vh] overflow-y-auto py-1">
             {itens.length === 0 && (
@@ -213,7 +213,7 @@ export function BuscaGlobal({
                   i === selecionado ? "border-primary bg-foreground/4" : "border-transparent",
                 )}
               >
-                <span className="w-14 shrink-0 text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+                <span className="w-14 shrink-0 text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">
                   {item.tipo === "tela" ? "Tela" : "Pessoa"}
                 </span>
                 <span className="min-w-0 flex-1">

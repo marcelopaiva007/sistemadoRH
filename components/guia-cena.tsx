@@ -45,7 +45,7 @@ function Moldura({ children, titulo }: { children: React.ReactNode; titulo?: str
         <span className="size-2 bg-card-foreground/25" />
         <span className="size-2 bg-card-foreground/25" />
         {titulo ? (
-          <span className="ml-2 truncate text-[11px] font-medium text-muted-foreground">
+          <span className="ml-2 truncate text-xs font-medium text-muted-foreground">
             {titulo}
           </span>
         ) : null}
@@ -67,7 +67,7 @@ function CenaTabela({ rotulos }: { rotulos: string[] }) {
         {colunas.map((coluna, i) => (
           <span
             key={coluna + i}
-            className="guia-surgir truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase"
+            className="guia-surgir truncate text-xs font-semibold tracking-wide text-muted-foreground uppercase"
             style={atraso(i, 70)}
           >
             {coluna}
@@ -111,7 +111,7 @@ function CenaFormulario({ rotulos }: { rotulos: string[] }) {
       <div className="grid gap-2.5 sm:grid-cols-2">
         {campos.map((campo, i) => (
           <div key={campo + i} className="guia-surgir space-y-1" style={atraso(i, 180)}>
-            <p className="truncate text-[11px] font-medium text-muted-foreground">{campo}</p>
+            <p className="truncate text-xs font-medium text-muted-foreground">{campo}</p>
             <div className="flex h-7 items-center overflow-hidden rounded-md border bg-background px-2">
               <span
                 className="guia-digitar h-2 rounded-full bg-primary/40"
@@ -123,7 +123,7 @@ function CenaFormulario({ rotulos }: { rotulos: string[] }) {
       </div>
       <div className="flex justify-end">
         <span
-          className="guia-surgir inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-[11px] font-medium text-primary-foreground"
+          className="guia-surgir inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
           style={{ animationDelay: `${campos.length * 180 + 320}ms` }}
         >
           <Check className="size-3" />
@@ -152,7 +152,7 @@ function CenaCartoes({ rotulos }: { rotulos: string[] }) {
           className="guia-surgir rounded-lg border bg-background p-2.5"
           style={atraso(i, 150)}
         >
-          <p className="truncate text-[10px] leading-tight text-muted-foreground">{cartao.rotulo}</p>
+          <p className="truncate text-xs leading-tight text-muted-foreground">{cartao.rotulo}</p>
           <p className="mt-1 truncate text-base font-semibold text-primary tabular-nums">
             {cartao.valor}
           </p>
@@ -171,7 +171,7 @@ function CenaFluxo({ rotulos }: { rotulos: string[] }) {
           <div key={etapa + i} className="flex min-w-0 flex-1 items-center gap-2">
             <div
               className={cn(
-                "guia-surgir min-w-0 flex-1 rounded-lg border p-2.5 text-center text-[11px] leading-snug font-medium",
+                "guia-surgir min-w-0 flex-1 rounded-lg border p-2.5 text-center text-xs leading-snug font-medium",
                 i === etapas.length - 1
                   ? "border-primary/30 bg-primary/10 text-primary"
                   : "bg-background text-foreground",
@@ -212,7 +212,7 @@ function CenaChecklist({ rotulos }: { rotulos: string[] }) {
           >
             <Check className="size-3" strokeWidth={3} />
           </span>
-          <span className="truncate text-[11px] font-medium">{item}</span>
+          <span className="truncate text-xs font-medium">{item}</span>
         </div>
       ))}
     </div>
@@ -235,7 +235,7 @@ function CenaAlerta({ rotulos }: { rotulos: string[] }) {
             </p>
             {detalhe ? (
               <p
-                className="guia-surgir mt-0.5 text-[11px] leading-snug text-muted-foreground"
+                className="guia-surgir mt-0.5 text-xs leading-snug text-muted-foreground"
                 style={atraso(1, 240)}
               >
                 {detalhe}
@@ -243,7 +243,7 @@ function CenaAlerta({ rotulos }: { rotulos: string[] }) {
             ) : null}
             {acao ? (
               <span
-                className="guia-surgir mt-2.5 inline-flex items-center gap-1 rounded-md border border-destructive/40 bg-background px-2.5 py-1 text-[11px] font-medium text-destructive"
+                className="guia-surgir mt-2.5 inline-flex items-center gap-1 rounded-md border border-destructive/40 bg-background px-2.5 py-1 text-xs font-medium text-destructive"
                 style={atraso(2, 240)}
               >
                 {acao}
@@ -266,7 +266,7 @@ function CenaCalendario({ rotulos }: { rotulos: string[] }) {
     <div className="flex h-full flex-col justify-center gap-2.5">
       <div className="grid grid-cols-7 gap-1">
         {["D", "S", "T", "Q", "Q", "S", "S"].map((dia, i) => (
-          <span key={i} className="text-center text-[9px] font-medium text-muted-foreground/70">
+          <span key={i} className="text-center text-xs font-medium text-muted-foreground/70">
             {dia}
           </span>
         ))}
@@ -274,7 +274,7 @@ function CenaCalendario({ rotulos }: { rotulos: string[] }) {
           <span
             key={i}
             className={cn(
-              "guia-surgir flex h-5 items-center justify-center rounded-none text-[9px] tabular-nums",
+              "guia-surgir flex h-5 items-center justify-center rounded-none text-xs tabular-nums",
               DIAS_MARCADOS.includes(i)
                 ? "bg-primary/20 font-semibold text-primary"
                 : DIAS_ALTERNATIVOS.includes(i)
@@ -291,7 +291,7 @@ function CenaCalendario({ rotulos }: { rotulos: string[] }) {
         {rotulos.map((rotulo, i) => (
           <span
             key={rotulo + i}
-            className="guia-surgir flex items-center gap-1.5 text-[10px] text-muted-foreground"
+            className="guia-surgir flex items-center gap-1.5 text-xs text-muted-foreground"
             style={{ animationDelay: `${700 + i * 160}ms` }}
           >
             <span
@@ -314,7 +314,7 @@ function CenaEnvio({ rotulos }: { rotulos: string[] }) {
     <div className="flex h-full flex-col justify-center gap-3">
       <div className="flex items-center justify-between gap-2">
         <span
-          className="guia-surgir flex min-w-0 items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 text-[11px] font-medium"
+          className="guia-surgir flex min-w-0 items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 text-xs font-medium"
           style={atraso(0, 200)}
         >
           <Send className="size-3 text-primary" />
@@ -328,7 +328,7 @@ function CenaEnvio({ rotulos }: { rotulos: string[] }) {
           />
         </div>
         <span
-          className="guia-surgir flex min-w-0 items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 text-[11px] font-medium"
+          className="guia-surgir flex min-w-0 items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 text-xs font-medium"
           style={atraso(2, 200)}
         >
           <User className="size-3 text-muted-foreground" />
@@ -337,7 +337,7 @@ function CenaEnvio({ rotulos }: { rotulos: string[] }) {
       </div>
       {texto ? (
         <p
-          className="guia-surgir mx-auto max-w-[85%] rounded-xl rounded-tl-sm bg-primary/10 px-3 py-2 text-center text-[11px] leading-snug text-foreground ring-1 ring-primary/15"
+          className="guia-surgir mx-auto max-w-[85%] rounded-xl rounded-tl-sm bg-primary/10 px-3 py-2 text-center text-xs leading-snug text-foreground ring-1 ring-primary/15"
           style={atraso(3, 200)}
         >
           “{texto}”
@@ -370,7 +370,7 @@ function CenaGrafico({ rotulos }: { rotulos: string[] }) {
         {barras.map((barra, i) => (
           <span
             key={barra + i}
-            className="guia-surgir min-w-0 flex-1 truncate text-center text-[9px] text-muted-foreground"
+            className="guia-surgir min-w-0 flex-1 truncate text-center text-xs text-muted-foreground"
             style={atraso(i, 110)}
           >
             {barra}
@@ -387,7 +387,7 @@ function CenaBusca({ rotulos }: { rotulos: string[] }) {
     <div className="flex h-full flex-col gap-2.5">
       <div className="flex items-center gap-2 rounded-md border bg-background px-2.5 py-2">
         <Search className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="guia-digitar overflow-hidden text-[11px] whitespace-nowrap">
+        <span className="guia-digitar overflow-hidden text-xs whitespace-nowrap">
           {termo ?? "buscar…"}
         </span>
       </div>
@@ -399,7 +399,7 @@ function CenaBusca({ rotulos }: { rotulos: string[] }) {
             style={{ animationDelay: `${900 + i * 200}ms` }}
           >
             <span className="size-1.5 shrink-0 rounded-full bg-primary" />
-            <span className="truncate text-[11px]">{resultado}</span>
+            <span className="truncate text-xs">{resultado}</span>
           </div>
         ))}
       </div>

@@ -375,7 +375,7 @@ function Nodo({
         ) : (
           <span className="inline-block w-[18px] shrink-0" />
         )}
-        <span className="flex size-7 shrink-0 items-center justify-center bg-card text-[10px] font-semibold text-muted-foreground">
+        <span className="flex size-7 shrink-0 items-center justify-center bg-card text-xs font-semibold text-muted-foreground">
           {iniciais(no.nome)}
         </span>
         <div className="min-w-0 flex-1">
@@ -493,7 +493,7 @@ function PessoaSemLider({
   return (
     <div className="rounded-md px-2 py-1.5 hover:bg-muted/50">
       <div className="flex items-center gap-2">
-        <span className="flex size-7 shrink-0 items-center justify-center bg-card text-[10px] font-semibold text-muted-foreground">
+        <span className="flex size-7 shrink-0 items-center justify-center bg-card text-xs font-semibold text-muted-foreground">
           {iniciais(pessoa.nome)}
         </span>
         <div className="min-w-0 flex-1">

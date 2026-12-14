@@ -231,7 +231,7 @@ function CartaoCliente({
           <div className="min-w-0 space-y-1">
             <p
               className={cn(
-                "text-[11px] font-extrabold tracking-[0.08em] uppercase",
+                "text-xs font-extrabold tracking-[0.08em] uppercase",
                 tipo === "Multimarcas" ? "text-primary" : "text-muted-foreground",
               )}
             >

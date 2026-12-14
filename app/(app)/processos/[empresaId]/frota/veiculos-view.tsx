@@ -427,7 +427,7 @@ export function VeiculosView({
                   inputMode="numeric"
                   placeholder="000.000.000-00 ou 00.000.000/0000-00"
                 />
-                <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                <span className="mt-0.5 block text-xs text-muted-foreground/80">
                   {(() => {
                     const n = (form.proprietarioDocumento ?? "").replace(/\D/g, "").length;
                     if (n === 11) return "Pessoa física (CPF)";
@@ -443,7 +443,7 @@ export function VeiculosView({
                     <option key={e.id} value={e.id}>{e.nome}</option>
                   ))}
                 </select>
-                <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                <span className="mt-0.5 block text-xs text-muted-foreground/80">
                   O CNPJ que usa o carro no dia a dia — define em qual empresa ele aparece nos filtros e
                   relatórios. Na edição, pode ser qualquer empresa do grupo: documentos, multas,
                   manutenções e financeiro vão junto, e o veículo sai da empresa antiga.
@@ -459,7 +459,7 @@ export function VeiculosView({
                 disabled={!form.id && form.semPlaca === "sim"}
               />
               {!form.id && (
-                <span className="mt-1 flex items-center gap-1.5 text-[11px]">
+                <span className="mt-1 flex items-center gap-1.5 text-xs">
                   <input
                     type="checkbox"
                     id="semPlaca"
@@ -486,7 +486,7 @@ export function VeiculosView({
                   <option key={t.value} value={t.value}>{t.icone} {t.label}</option>
                 ))}
               </select>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Deixe em automático, ou escolha quando a dedução errar (ex.: moto elétrica Centry).
               </span>
             </label>
@@ -545,7 +545,7 @@ export function VeiculosView({
                   <option key={c.id} value={c.id}>{c.nome}</option>
                 ))}
               </select>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 {form.motoristaInformado
                   ? `Texto legado da planilha: ${form.motoristaInformado} — escolher aqui substitui.`
                   : "Quem dirige o carro. O termo formal de alocação é na aba Condutores."}
@@ -554,7 +554,7 @@ export function VeiculosView({
             <label className="text-xs text-muted-foreground">
               UF de emplacamento
               <input {...campo("ufEmplacamento")} className={CAMPO} maxLength={2} placeholder="SP" />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Decide o calendário de licenciamento e de IPVA, que é estadual.
               </span>
             </label>
@@ -573,7 +573,7 @@ export function VeiculosView({
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Decide se o consumo pede litros ou kWh.
               </span>
             </label>
@@ -596,7 +596,7 @@ export function VeiculosView({
               <label className="text-xs text-muted-foreground">
                 Data da adesão
                 <input {...campo("dataAdesaoSne")} type="date" className={CAMPO} />
-                <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                <span className="mt-0.5 block text-xs text-muted-foreground/80">
                   O desconto de 40% só vale se a adesão for anterior à notificação.
                 </span>
               </label>
@@ -1214,7 +1214,7 @@ function PainelDocumentos({
                             <FileText className="size-3.5 shrink-0" />
                             <span className="max-w-40 truncate">{d.arquivo.nome}</span>
                           </a>
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {formatarTamanho(d.arquivo.tamanhoBytes)}
                           </span>
                           <a
@@ -1314,7 +1314,7 @@ function PainelDocumentos({
                 defaultValue={editando?.dataVencimentoInput ?? ""}
                 className={CAMPO}
               />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 É esta data que vira alerta.
               </span>
             </label>
@@ -1336,7 +1336,7 @@ function PainelDocumentos({
                 accept={MIMES_ANEXO_ACEITOS.join(",")}
                 className={cn(CAMPO, "file:mr-2 file:rounded file:border-0 file:bg-muted file:px-2 file:py-0.5 file:text-xs")}
               />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 {editando?.arquivo
                   ? `Já tem "${editando.arquivo.nome}" — escolher um arquivo aqui SUBSTITUI o atual; deixar em branco mantém.`
                   : "Opcional: dá para cadastrar só a data agora e anexar o arquivo depois."}

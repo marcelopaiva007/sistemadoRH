@@ -397,7 +397,7 @@ export function SeletorMarcaEmpresa({
                     {/* Com uma marca em foco o cabeçalho seria eco do rótulo
                         do botão acima — só aparece na lista completa. */}
                     {!marcaEmFoco && (
-                      <p className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground/70 uppercase">
+                      <p className="px-2 pt-1.5 pb-1 text-xs font-semibold tracking-wide text-muted-foreground/70 uppercase">
                         {marca.nome}
                       </p>
                     )}

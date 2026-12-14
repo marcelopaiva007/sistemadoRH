@@ -198,7 +198,7 @@ export function PortalInicio({
 
         {paraFazer.length > 0 && (
           <div>
-            <p className="border-b-2 border-border pb-1.5 text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+            <p className="border-b-2 border-border pb-1.5 text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">
               Para você fazer
             </p>
             <ul>
@@ -447,7 +447,7 @@ export function PortalInicio({
           <TabsTrigger
             key={valor}
             value={valor}
-            className="relative mb-0 h-full flex-col gap-1 border-b-0 px-1 text-[10.5px] font-semibold text-muted-foreground data-active:border-transparent data-active:text-primary"
+            className="relative mb-0 h-full flex-col gap-1 border-b-0 px-1 text-xs font-semibold text-muted-foreground data-active:border-transparent data-active:text-primary"
           >
             <Icone className="size-5" />
             {label}

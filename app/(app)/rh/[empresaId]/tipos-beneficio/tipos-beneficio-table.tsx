@@ -200,7 +200,7 @@ export function TiposBeneficioTable({
                       />
                       <div>
                         <p className="font-semibold text-foreground">{g.nome}</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           {g.linhas.length === 1 ? g.linhas[0].empresa.nome : `em ${g.linhas.length} CNPJs`}
                         </p>
                       </div>

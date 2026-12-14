@@ -279,10 +279,10 @@ function Caixa({
             {no.posicao.nome}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1">
-            <span className="inline-block truncate rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground" title={no.setor.nome}>
+            <span className="inline-block truncate rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground" title={no.setor.nome}>
               {no.setor.nome}
             </span>
-            <span className="inline-block truncate rounded-md bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground/80" title={no.empresa.nome}>
+            <span className="inline-block truncate rounded-md bg-muted/60 px-1.5 py-0.5 text-xs text-muted-foreground/80" title={no.empresa.nome}>
               {no.empresa.nome}
             </span>
           </div>

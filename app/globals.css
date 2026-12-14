@@ -90,13 +90,26 @@
      tag neutra. O nome fica até as ~150 classes `text-warning` saírem.
    - --radius 0 zera todos os `rounded-*` derivados. `rounded-full` e
      `rounded-[Npx]` são literais e NÃO obedecem: os do chrome foram trocados
-     nesta versão; o resto sai tela a tela, junto com o padrão de cada uma. */
+     nesta versão; o resto sai tela a tela, junto com o padrão de cada uma.
+
+   FASE 1 DA REVISÃO DE DESIGN (v1.229.0, pedido do CEO em 14/12/2026):
+   - --card e --popover viram BRANCO (#ffffff): cartão cinza sobre fundo
+     cinza apagava a hierarquia. Contraste medido no branco: --muted-foreground
+     6,52; --primary 5,58; --destructive 7,17; --success 6,39 — todos sobem.
+     --input (borda de campo) mede 4,09 no branco, acima dos 3:1.
+   - --warning deixa de ser neutro: âmbar #8a5300 (6,33 no branco, 5,66 no
+     fundo, 5,22 no muted). O vermelho volta a ser só marca, ação principal e
+     erro; "atenção" ganha cor própria.
+   - --border cai de 40% para 18% de tinta: divisória decorativa, sem
+     exigência de contraste — a 40% toda tela parecia uma grade.
+   - --radius 0 → 0.375rem (6px): cantos levemente arredondados.
+   - Texto mínimo de 12px: os text-[9/10/10.5/11px] viraram text-xs. */
 :root {
   --background: #f3f2f2;
   --foreground: #201e1d;
-  --card: #eae9e9;
+  --card: #ffffff;
   --card-foreground: #201e1d;
-  --popover: #eae9e9;
+  --popover: #ffffff;
   --popover-foreground: #201e1d;
   --primary: #c8280f;
   --primary-foreground: #f3f2f2;
@@ -108,8 +121,8 @@
   --accent-foreground: #7c1405;
   --destructive: #ae1800;
   --success: #2d6a4f;
-  --warning: #605d5d;
-  --border: color-mix(in srgb, #201e1d 40%, transparent);
+  --warning: #8a5300;
+  --border: color-mix(in srgb, #201e1d 18%, transparent);
   --input: color-mix(in srgb, #201e1d 55%, transparent);
   --ring: #ec3013;
   --chart-1: #201e1d;
@@ -117,14 +130,14 @@
   --chart-3: #7d7979;
   --chart-4: #bab6b6;
   --chart-5: #d7d3d3;
-  --radius: 0rem;
+  --radius: 0.375rem;
   --sidebar: #f3f2f2;
   --sidebar-foreground: #201e1d;
   --sidebar-primary: #c8280f;
   --sidebar-primary-foreground: #f3f2f2;
   --sidebar-accent: #eae9e9;
   --sidebar-accent-foreground: #201e1d;
-  --sidebar-border: color-mix(in srgb, #201e1d 40%, transparent);
+  --sidebar-border: color-mix(in srgb, #201e1d 18%, transparent);
   --sidebar-ring: #ec3013;
 }
 
@@ -199,16 +212,15 @@
      cima não carregaria informação nova (compare com `medida-de-leitura`
      acima, que se paga porque codifica uma medição não-óbvia).
 
-     Abaixo de 12px não há degrau nomeado, de propósito: os ~50
-     `text-[10px]`/`text-[11px]` espalhados são pedido de densidade de tela
-     específica, não escala. Enquanto forem exceção, ficam locais e visíveis.
+     Abaixo de 12px não há degrau (v1.229.0): os text-[9/10/11px] que existiam
+     viraram text-xs. 12px é o mínimo de leitura do sistema.
 
      Nos títulos, hierarquia por peso e cor, não só por tamanho: escala curta
      evita a inflação que vinha acontecendo (text-2xl, text-xl e text-lg
      disputando o mesmo papel em telas diferentes). */
   /* Modernist (v1.154.0): título de página 25px, seção 20px, bloco 16px —
      sempre peso 800. Hierarquia por peso, não por tamanho: os três degraus
-     são próximos de propósito. Rótulo de 11px em caixa alta (tracking .08em)
+     são próximos de propósito. Rótulo de 12px em caixa alta (tracking .08em)
      é o quarto degrau e mora nos componentes de padrão, não aqui. */
   h1 {
     @apply text-[25px] font-extrabold tracking-tight;

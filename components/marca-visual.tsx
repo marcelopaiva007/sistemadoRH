@@ -41,7 +41,7 @@ export function Selo({ nome, logoUrl }: { nome: string; logoUrl?: string | null 
   return (
     <span
       className={cn(
-        "flex size-5 shrink-0 items-center justify-center rounded-none text-[9px] font-bold",
+        "flex size-5 shrink-0 items-center justify-center rounded-none text-xs font-bold",
         TINTA_SELO,
         TEXTO_MARCA
       )}

@@ -157,7 +157,7 @@ export function PainelPresencaView({
                                 ? "Foto de referência da ficha (conferida pelo RH)"
                                 : "Foto de referência adotada da 1ª batida — ainda NÃO conferida pelo RH"
                             }
-                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] hover:bg-accent ${
+                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs hover:bg-accent ${
                               item.referenciaConferida
                                 ? "border-primary/40 text-foreground"
                                 : "border-border text-muted-foreground"
@@ -170,7 +170,7 @@ export function PainelPresencaView({
                         ) : (
                           <span
                             title="Sem foto de referência na ficha — não há com o que comparar as batidas"
-                            className="inline-flex items-center gap-1 rounded border border-dashed px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                            className="inline-flex items-center gap-1 rounded border border-dashed px-1.5 py-0.5 text-xs text-muted-foreground"
                           >
                             <UserRound className="w-3 h-3" />
                             sem referência
@@ -186,7 +186,7 @@ export function PainelPresencaView({
                             <span
                               key={b.id}
                               title="Marcação incluída pelo RH por tratamento aprovado (PTRP) — não é batida do REP-P e não entra no AFD"
-                              className="inline-flex items-center gap-1 rounded border border-dashed border-primary/40 px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground"
+                              className="inline-flex items-center gap-1 rounded border border-dashed border-primary/40 px-1.5 py-0.5 text-xs font-mono text-muted-foreground"
                             >
                               <FileEdit className="w-3 h-3 text-primary" />
                               {b.hora}
@@ -199,7 +199,7 @@ export function PainelPresencaView({
                               target="_blank"
                               rel="noreferrer"
                               title="Ver a foto tirada nesta batida"
-                              className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-mono text-foreground hover:bg-accent"
+                              className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-mono text-foreground hover:bg-accent"
                             >
                               <Camera className="w-3 h-3 text-primary" />
                               {b.hora}
@@ -208,7 +208,7 @@ export function PainelPresencaView({
                             <span
                               key={b.id}
                               title="Batida registrada sem foto"
-                              className="inline-flex items-center gap-1 rounded border border-dashed px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground"
+                              className="inline-flex items-center gap-1 rounded border border-dashed px-1.5 py-0.5 text-xs font-mono text-muted-foreground"
                             >
                               <CameraOff className="w-3 h-3" />
                               {b.hora}

@@ -96,7 +96,7 @@ function KpiCard({
       <div className="min-w-0 leading-tight">
         <p className="truncate text-xs text-muted-foreground">{rotulo}</p>
         <p className="text-lg font-semibold tabular-nums">{valor}</p>
-        {subtitulo && <p className="truncate text-[11px] text-muted-foreground">{subtitulo}</p>}
+        {subtitulo && <p className="truncate text-xs text-muted-foreground">{subtitulo}</p>}
       </div>
     </div>
   );
@@ -120,7 +120,7 @@ function SetorAvatar({ nome, id }: { nome: string; id: string }) {
 
   return (
     <Avatar size="sm">
-      <AvatarFallback className={cn("text-[10px] font-semibold", cor)}>
+      <AvatarFallback className={cn("text-xs font-semibold", cor)}>
         {iniciais.toUpperCase() || "ST"}
       </AvatarFallback>
     </Avatar>
@@ -463,7 +463,7 @@ export function SetoresTable({
                         <SetorAvatar nome={g.nome} id={g.linhas[0].id} />
                         <div>
                           <p className="font-semibold text-foreground">{g.nome}</p>
-                          <p className="text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {g.linhas.length === 1
                               ? g.linhas[0].empresa.nome
                               : `em ${g.linhas.length} CNPJs`}
@@ -481,7 +481,7 @@ export function SetoresTable({
                             style={{ width: `${pctColaboradores}%` }}
                           />
                         </div>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {pctColaboradores}% do total
                         </span>
                       </div>
@@ -532,13 +532,13 @@ export function SetoresTable({
                               {temDuplicataNominal && (
                                 <Badge
                                   variant="outline"
-                                  className="border-border bg-card text-[10px] text-muted-foreground"
+                                  className="border-border bg-card text-xs text-muted-foreground"
                                 >
                                   Duplicado no CNPJ
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-[11px] text-muted-foreground">ID: {s.id.slice(-6)}</p>
+                            <p className="text-xs text-muted-foreground">ID: {s.id.slice(-6)}</p>
                           </div>
                         </div>
                       </TableCell>
@@ -729,7 +729,7 @@ function GrupoSetorSemelhanteCard({
             <span className="flex items-center gap-1.5">
               <span>• {s.nome}</span>
               {s.id === destinoId && (
-                <Badge variant="outline" className="text-[10px] text-success border-success bg-card">
+                <Badge variant="outline" className="text-xs text-success border-success bg-card">
                   Principal Escolhido
                 </Badge>
               )}
@@ -743,7 +743,7 @@ function GrupoSetorSemelhanteCard({
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div>
-          <Label className="text-[11px]">Setor Principal (Receberá os dados)</Label>
+          <Label className="text-xs">Setor Principal (Receberá os dados)</Label>
           <Select value={destinoId} onValueChange={(v) => setDestinoId(v ?? "")}>
             <SelectTrigger className="h-8 text-xs">
               <SelectValue />
@@ -759,7 +759,7 @@ function GrupoSetorSemelhanteCard({
         </div>
 
         <div>
-          <Label className="text-[11px]">Nome Final Padronizado</Label>
+          <Label className="text-xs">Nome Final Padronizado</Label>
           <Input
             className="h-8 text-xs"
             value={nomeCustomizado}

@@ -26,6 +26,18 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.229.0",
+    data: "14/12/2026",
+    horario: "10:15",
+    titulo: "Visual mais leve: cartões brancos, cor própria para alertas e letras de no mínimo 12px",
+    itens: [
+      "Cartões, painéis e janelas passam a ser brancos sobre o fundo cinza-claro, para os números se destacarem.",
+      "Avisos de atenção ganham cor âmbar. O vermelho fica só para a marca, o botão principal e erro.",
+      "Linhas divisórias mais suaves e cantos levemente arredondados.",
+      "Nenhum texto do sistema fica abaixo de 12px (rótulos de 9 a 11px subiram para 12px).",
+    ],
+  },
+  {
     versao: "1.228.0",
     data: "14/12/2026",
     horario: "10:00",

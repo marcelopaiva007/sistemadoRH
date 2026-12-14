@@ -26,7 +26,7 @@ import { TabelaEntregas } from "../tabela-entregas";
 // componentes de components/ui — misturar os dois na mesma grade desalinha,
 // porque têm alturas e raios diferentes.
 const CAMPO = "w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm";
-const SECAO = "sm:col-span-2 lg:col-span-4 pt-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
+const SECAO = "sm:col-span-2 lg:col-span-4 pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
 /**
  * Quem pode receber demanda. `tipo` decide o CAMPO que a action recebe: um
@@ -288,7 +288,7 @@ export function DelegadasView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             Delegações
           </p>
           <h1>Delegadas por mim</h1>

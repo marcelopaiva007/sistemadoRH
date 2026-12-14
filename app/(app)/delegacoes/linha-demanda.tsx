@@ -43,7 +43,7 @@ export function LinhaDemanda({
         )}
       >
         {d.status === "ENTREGUE" ? "—" : atrasada ? `${Math.abs(d.diasParaPrazo)}d` : `${d.diasParaPrazo}d`}
-        <span className="block text-[10px] font-normal text-muted-foreground">
+        <span className="block text-xs font-normal text-muted-foreground">
           {d.status === "ENTREGUE" ? "entregue" : atrasada ? "atrasada" : d.prazoTexto}
         </span>
       </div>
@@ -71,7 +71,7 @@ export function LinhaDemanda({
         {/* Risco é ORTOGONAL ao status (spec §4): os dois badges convivem, e é
             por isso que não há um badge só combinando as duas coisas. */}
         {d.emRisco && (
-          <span className="rounded-md bg-card px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <span className="rounded-md bg-card px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
             em risco
           </span>
         )}

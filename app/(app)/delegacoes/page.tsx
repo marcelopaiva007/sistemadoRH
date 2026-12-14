@@ -46,7 +46,7 @@ export default async function RecebidasPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           Delegações
         </p>
         <h1>Recebidas</h1>

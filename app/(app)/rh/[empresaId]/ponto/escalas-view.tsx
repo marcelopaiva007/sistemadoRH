@@ -199,7 +199,7 @@ export function EscalasView({ empresaId, jornadas }: { empresaId: string; jornad
                   <Input type="time" value={form.saida2} onChange={(e) => campo("saida2", e.target.value)} className="h-8 text-xs mt-1" />
                 </div>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Turno único (sem intervalo)? Deixe a 2ª entrada e a 2ª saída vazias.
               </p>
 
@@ -233,7 +233,7 @@ export function EscalasView({ empresaId, jornadas }: { empresaId: string; jornad
                     className="h-8 text-xs mt-1 tabular-nums"
                     required
                   />
-                  <p className="text-[10px] text-muted-foreground mt-0.5">Máx. 10 — Art. 58 § 1º CLT.</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Máx. 10 — Art. 58 § 1º CLT.</p>
                 </div>
               </div>
 
@@ -329,13 +329,13 @@ function CartaoJornada({
     <Card className={`p-4 border space-y-2 ${j.ativo ? "" : "opacity-60"}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-sm">{j.nome}</span>
-        <Badge variant="secondary" className="text-[10px] shrink-0">Tolerância CLT: {j.toleranciaMin}m/dia</Badge>
+        <Badge variant="secondary" className="text-xs shrink-0">Tolerância CLT: {j.toleranciaMin}m/dia</Badge>
       </div>
       <div className="text-xs text-muted-foreground space-y-1 font-mono">
         <div>Turno 1: {j.entrada1} às {j.saida1}</div>
         {j.entrada2 && <div>Turno 2: {j.entrada2} às {j.saida2}</div>}
       </div>
-      <div className="text-[11px] text-muted-foreground pt-1 border-t flex items-center justify-between gap-2">
+      <div className="text-xs text-muted-foreground pt-1 border-t flex items-center justify-between gap-2">
         <span>
           Carga diária: {Math.floor(j.cargaDiariaMin / 60)}h {j.cargaDiariaMin % 60}m
           {j.sabadoUtil || j.domingoUtil
@@ -353,15 +353,15 @@ function CartaoJornada({
         )}
       </div>
       <div className="flex items-center justify-end gap-1.5 pt-1">
-        {erro && <p className="mr-auto text-[11px] text-destructive">{erro}</p>}
-        <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px]" onClick={onEditar}>
+        {erro && <p className="mr-auto text-xs text-destructive">{erro}</p>}
+        <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-xs" onClick={onEditar}>
           <Pencil className="w-3 h-3 mr-1" /> Editar
         </Button>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-6 px-2 text-[11px]"
+          className="h-6 px-2 text-xs"
           disabled={alternando}
           onClick={alternar}
         >
