@@ -24,7 +24,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { formatarData, hojeUTC, somarDiasUTC, somarMesesUTC } from "@/lib/datas";
-import { carregarBaseDaArea } from "@/lib/desligamentos/base";
+import { carregarBaseDaArea, indicadoresDoNegocio } from "@/lib/desligamentos/base";
 import {
   classeDoMotivo,
   ehDesligamento,
@@ -37,7 +37,17 @@ import {
   type Periodo,
   type PlacarDaMeta,
 } from "@/lib/desligamentos/painel";
-import { contratacaoErrada, diasDeCasaNaSaida, motivosDasSaidas, SEM_CAUSA } from "@/lib/desligamentos/analises";
+import { comparacaoAnual, contratacaoErrada, diasDeCasaNaSaida, motivosDasSaidas, SEM_CAUSA } from "@/lib/desligamentos/analises";
+import {
+  absenteismoNoPeriodo,
+  descreverBomDesempenho,
+  LIMITE_ABSENTEISMO_PCT,
+  perdaDeBonsDesempenhos,
+  quadroAcimaDoNegocio,
+  type Absenteismo,
+  type PerdaDeBonsDesempenhos,
+  type QuadroContraNegocio,
+} from "@/lib/relatorio-indicadores-extras";
 import { turnoverNoPeriodo, type ResultadoTurnover } from "@/lib/bi";
 import { causaDesligamentoLabel } from "@/lib/constants-dp";
 import { pendenciasPorEmpresa, ROTULOS_PENDENCIA, zeradas, type Pendencias } from "@/lib/pendencias";
@@ -118,10 +128,23 @@ export type Panorama = {
   sinais: { criticos: number; altos: number; atencao: number; parados: number };
   vagasAbertas: { vagas: number; posicoes: number };
   enps: { geral: { score: number; respostas: number; zona: string | null } | null; pesquisas: number };
+  /** Absenteísmo, perda de bons desempenhos e quadro contra o negócio (v1.225.0). */
+  indicadores: IndicadoresDoMes;
   pontosDeAtencao: string[];
   planoDeAcao: AcaoDoPlano[];
   /** Cobrança do plano do relatório anterior (null quando não há plano anterior registrado). */
   cobranca: Cobranca | null;
+};
+
+export type IndicadoresDoMes = {
+  absenteismo: {
+    mes: Absenteismo;
+    mesAnterior: Absenteismo;
+    /** Ausências registradas no escopo nos últimos 12 meses — 0 = o recurso não é usado, e 0% não quer dizer nada. */
+    registradas12m: number;
+  };
+  bonsDesempenhos: PerdaDeBonsDesempenhos;
+  quadroContraNegocio: QuadroContraNegocio | null;
 };
 
 /** Uma linha do plano de ação sugerido: o que fazer, quem puxa e até quando. */
@@ -304,6 +327,19 @@ export function pontosDeAtencao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAc
   if (p.sinais.criticos > 0) pts.push(`${p.sinais.criticos} sinal(is) crítico(s) aberto(s) na Central de Sinais.`);
   if (p.sinais.parados > 0) pts.push(`${p.sinais.parados} sinal(is) aberto(s) há mais de ${DIAS_SINAL_PARADO} dias sem dono.`);
   if (p.semCausaNoMes > 0) pts.push(`${p.semCausaNoMes} saída(s) do mês sem causa registrada — sem isso não dá para saber o porquê.`);
+  const ind = p.indicadores;
+  if (ind.bonsDesempenhos.mes.length) {
+    pts.push(`Perda de bons desempenhos: ${ind.bonsDesempenhos.mes.length} ${ind.bonsDesempenhos.mes.length === 1 ? "pessoa saiu" : "pessoas saíram"} no mês com avaliação alta — ${ind.bonsDesempenhos.mes.map(descreverBomDesempenho).join(", ")}.`);
+  }
+  const abs = ind.absenteismo;
+  if (abs.registradas12m > 0 && abs.mes.pct !== null && abs.mes.pct > LIMITE_ABSENTEISMO_PCT) {
+    pts.push(`Absenteísmo de ${pct(abs.mes.pct)} no mês (${abs.mes.diasFalta} dias de falta não abonada)${abs.mesAnterior.pct !== null ? `, contra ${pct(abs.mesAnterior.pct)} no mês anterior` : ""} — acima da referência de ${pct(LIMITE_ABSENTEISMO_PCT)}.`);
+  }
+  const acima = quadroAcimaDoNegocio(ind.quadroContraNegocio);
+  if (acima !== null && ind.quadroContraNegocio) {
+    const q = ind.quadroContraNegocio;
+    pts.push(`Quadro crescendo mais que o negócio em ${q.ano}${q.emAndamento ? " (até agora)" : ""}: equipe ${pct(q.crescimentoQuadroPct!)} contra faturamento ${pct(q.crescimentoFaturamentoPct!)}.`);
+  }
   return pts;
 }
 
@@ -368,6 +404,16 @@ export function planoDeAcao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" 
   }
   if (p.semCausaNoMes > 0) {
     add("saidas-sem-causa", `Registrar a causa das ${p.semCausaNoMes} saídas do mês que estão sem causa (sem isso o relatório não explica o porquê).`, "RH + gestores", 5);
+  }
+  if (p.indicadores.bonsDesempenhos.mes.length) {
+    add("bons-desempenhos", `Entrevista de desligamento com quem saiu tendo avaliação alta (${p.indicadores.bonsDesempenhos.mes.map((b) => b.nome).join(", ")}) e conversa de permanência com os demais de avaliação alta dos mesmos setores.`, "RH + gestores", 15);
+  }
+  const absMes = p.indicadores.absenteismo;
+  if (absMes.registradas12m > 0 && absMes.mes.pct !== null && absMes.mes.pct > LIMITE_ABSENTEISMO_PCT) {
+    add("absenteismo", `Absenteísmo de ${pct(absMes.mes.pct)}: levantar na tela de Indicadores os setores com mais faltas e combinar com cada gestor o que muda (escala, conversa individual, saúde ocupacional).`, "RH + gestores", 15);
+  }
+  if (quadroAcimaDoNegocio(p.indicadores.quadroContraNegocio) !== null) {
+    add("quadro-negocio", "Revisar as vagas abertas e as próximas contratações contra o crescimento do faturamento: toda posição nova precisa de justificativa de receita ou de produtividade.", "Diretoria", 15);
   }
   return a;
 }
@@ -504,7 +550,7 @@ export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): 
   const mesAnt = periodoDoMes(new Date(Date.UTC(mesRef.inicio.getUTCFullYear(), mesRef.inicio.getUTCMonth() - 1, 1)));
   const doze: Periodo = { chave: "12m", inicio: somarMesesUTC(hoje, -12), fim: hoje, rotulo: "últimos 12 meses" };
 
-  const [base, pendMapa, sinaisVivos, vagas, enps, cobranca] = await Promise.all([
+  const [base, pendMapa, sinaisVivos, vagas, enps, cobranca, ausencias, ausencias12m, negocio] = await Promise.all([
     carregarBaseDaArea(escopo[0], escopo),
     pendenciasPorEmpresa(escopo),
     prisma.sinal.findMany({
@@ -514,6 +560,14 @@ export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): 
     prisma.vaga.findMany({ where: { empresaId: { in: escopo }, status: "ABERTA" }, select: { quantidade: true } }),
     enpsRecente(escopo, hoje),
     carregarCobranca(escopo, mesRef, hoje),
+    // Falta = ausência aprovada e não abonada (o mesmo filtro do Painel e dos
+    // Indicadores), que toque o mês anterior ou o de referência.
+    prisma.ausencia.findMany({
+      where: { empresaId: { in: escopo }, abonada: false, status: "APROVADA", dataInicio: { lte: mesRef.fim }, dataFim: { gte: mesAnt.inicio } },
+      select: { dataInicio: true, dataFim: true, dias: true },
+    }),
+    prisma.ausencia.count({ where: { empresaId: { in: escopo }, dataInicio: { gte: doze.inicio } } }),
+    indicadoresDoNegocio(escopo[0]),
   ]);
 
   const fichas: FichaDoPainel[] = base.fichas;
@@ -560,6 +614,42 @@ export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): 
 
   const limiteParado = hoje.getTime() - DIAS_SINAL_PARADO * 24 * 3600 * 1000;
 
+  // Perda de bons desempenhos: saídas dos últimos 12 meses (até o fim do mês
+  // de referência) com a avaliação de gestor concluída de cada uma.
+  const saidasDoze = fichas
+    .filter((f) => ehDesligamento(f) && f.dataDesligamento! >= doze.inicio && f.dataDesligamento! <= mesRef.fim)
+    .map((f) => ({ id: f.id, nome: f.nome, setor: f.setor, dataDesligamento: f.dataDesligamento! }));
+  const avaliacoes = saidasDoze.length
+    ? await prisma.avaliacaoDesempenho.findMany({
+        where: { colaboradorId: { in: saidasDoze.map((s) => s.id) }, tipoAvaliador: "GESTOR", status: "CONCLUIDA", notaFinal: { not: null } },
+        select: { colaboradorId: true, notaFinal: true, potencial: true, concluidaEm: true },
+      })
+    : [];
+  const anoRef = mesRef.inicio.getUTCFullYear();
+  const linhaDoAno = comparacaoAnual(fichas, ativosHoje, [anoRef], hoje, negocio)[0];
+  const indicadores: IndicadoresDoMes = {
+    absenteismo: {
+      mes: absenteismoNoPeriodo(ausencias, mes.headcountMedio, mesRef.inicio, mesRef.fim),
+      mesAnterior: absenteismoNoPeriodo(ausencias, mesAnterior.headcountMedio, mesAnt.inicio, mesAnt.fim),
+      registradas12m: ausencias12m,
+    },
+    bonsDesempenhos: perdaDeBonsDesempenhos(
+      saidasDoze,
+      avaliacoes.map((a) => ({ ...a, notaFinal: a.notaFinal! })),
+      mesRef.inicio,
+      mesRef.fim,
+    ),
+    quadroContraNegocio: linhaDoAno
+      ? {
+          ano: anoRef,
+          emAndamento: linhaDoAno.emAndamento,
+          crescimentoQuadroPct: linhaDoAno.crescimentoQuadroPct,
+          crescimentoFaturamentoPct: linhaDoAno.crescimentoFaturamentoPct,
+          crescimentoClientesPct: linhaDoAno.crescimentoClientesPct,
+        }
+      : null,
+  };
+
   const semPontos: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" | "cobranca"> & { cobranca?: Cobranca | null } = {
     competencia: competenciaDe(mesRef),
     mesRotulo: mesRef.rotulo,
@@ -596,6 +686,7 @@ export async function montarPanorama(escopo: string[], hoje: Date = hojeUTC()): 
     },
     vagasAbertas: { vagas: vagas.length, posicoes: vagas.reduce((s, v) => s + v.quantidade, 0) },
     enps,
+    indicadores,
   };
   const comCobranca = { ...semPontos, cobranca };
   return { ...comCobranca, pontosDeAtencao: pontosDeAtencao(comCobranca), planoDeAcao: planoDeAcao(comCobranca, hoje) };
@@ -800,6 +891,44 @@ export function renderizarPanorama(p: Panorama, linkPainel: string | null): { ht
   };
   rank("Gestores com turnover acima da meta (12 meses)", p.rankingGestores, "Gestor");
   rank("Setores com turnover acima da meta (12 meses)", p.rankingSetores, "Setor");
+
+  // 7b. Indicadores de pessoas (v1.225.0)
+  const ind = p.indicadores;
+  const sinal = (v: number) => `${v > 0 ? "+" : ""}${pct(v)}`;
+  const linhasInd: string[][] = [];
+  const abs = ind.absenteismo;
+  linhasInd.push([
+    `Absenteísmo de ${p.mesRotulo}`,
+    abs.registradas12m === 0
+      ? "sem ausências registradas no sistema nos últimos 12 meses — o número só existe quando as faltas são lançadas em Ausências"
+      : `${abs.mes.pct === null ? "—" : pct(abs.mes.pct)} (${abs.mes.diasFalta} dias de falta não abonada) · mês anterior ${abs.mesAnterior.pct === null ? "—" : pct(abs.mesAnterior.pct)} · referência até ${pct(LIMITE_ABSENTEISMO_PCT)}`,
+  ]);
+  const bd = ind.bonsDesempenhos;
+  linhasInd.push([
+    "Perda de bons desempenhos no mês",
+    bd.saidasNoMes === 0
+      ? "nenhuma saída no mês"
+      : bd.avaliadasNoMes === 0
+        ? `nenhuma das ${bd.saidasNoMes} saídas tinha avaliação de gestor concluída`
+        : `${bd.mes.length} de ${bd.avaliadasNoMes} saídas avaliadas${bd.mes.length ? ` — ${bd.mes.map(descreverBomDesempenho).join(", ")}` : ""} (${bd.saidasNoMes - bd.avaliadasNoMes} saídas sem avaliação)`,
+  ]);
+  linhasInd.push([
+    "Perda de bons desempenhos em 12 meses",
+    bd.doze.avaliadas === 0
+      ? `nenhuma das ${bd.doze.saidas} saídas tinha avaliação de gestor concluída`
+      : `${bd.doze.bons} de ${bd.doze.avaliadas} saídas avaliadas (${pct((bd.doze.bons / bd.doze.avaliadas) * 100)}) · ${bd.doze.saidas} saídas no total`,
+  ]);
+  const q = ind.quadroContraNegocio;
+  linhasInd.push([
+    q ? `Quadro contra o negócio em ${q.ano}${q.emAndamento ? " (até agora)" : ""}` : "Quadro contra o negócio",
+    !q
+      ? "—"
+      : `equipe ${q.crescimentoQuadroPct === null ? "—" : sinal(q.crescimentoQuadroPct)} · faturamento ${q.crescimentoFaturamentoPct === null ? "não informado" : sinal(q.crescimentoFaturamentoPct)} · clientes ${q.crescimentoClientesPct === null ? "não informado" : sinal(q.crescimentoClientesPct)}${q.crescimentoFaturamentoPct === null ? " (a diretoria informa em Desligamentos → Comparações)" : ""}`,
+  ]);
+  h.push(h3("Indicadores de pessoas"));
+  h.push(tabela(["Indicador", "Situação"], linhasInd));
+  h.push(`<p style="font-size:11px;color:#888;margin:0 0 8px">Absenteísmo = dias de falta aprovada e não abonada ÷ (quadro médio × dias do mês). Bom desempenho = última avaliação de gestor concluída antes da saída com nota na faixa Alta (≥ 3,75) ou potencial Alto, o mesmo corte do nine-box.</p>`);
+  t.push("", "INDICADORES DE PESSOAS", ...linhasInd.map(([a, b]) => `- ${a}: ${b}`));
 
   // 8. Clima, riscos e operação
   h.push(h3("Clima, riscos e operação"));
