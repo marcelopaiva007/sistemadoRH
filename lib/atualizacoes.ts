@@ -26,6 +26,17 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.230.0",
+    data: "14/12/2026",
+    horario: "11:40",
+    titulo: "Dashboard ganha o gráfico por setor",
+    itens: [
+      "Novo bloco \"Por setor\" no Dashboard: ativos hoje e desligamentos do ano em cada setor, do maior para o menor.",
+      "O mesmo setor em vários CNPJs soma junto; quem saiu conta no setor em que estava; transferência no grupo não conta.",
+      "Segue o mesmo recorte de CNPJs dos cartões do Dashboard e leva ao Painel do setor.",
+    ],
+  },
+  {
     versao: "1.229.0",
     data: "14/12/2026",
     horario: "10:15",

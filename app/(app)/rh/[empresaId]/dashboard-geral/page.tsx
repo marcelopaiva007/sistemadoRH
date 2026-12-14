@@ -6,7 +6,7 @@ import { placarDaMeta } from "@/lib/desligamentos/painel";
 import { serieMensal } from "@/lib/desligamentos/analises";
 import { turnoverNoPeriodo } from "@/lib/bi";
 import { ehDirecao } from "@/lib/delegacoes/consultas";
-import { custoDeHoje, serieDaFolha } from "@/lib/dashboard-geral";
+import { custoDeHoje, quadroPorSetor, serieDaFolha } from "@/lib/dashboard-geral";
 import { DashboardGeralView, type DadosDoDashboard } from "./dashboard-geral-view";
 
 // Dashboard (v1.227.0, pedido do CEO em 14/12/2026) — a leitura de um minuto,
@@ -71,6 +71,7 @@ export default async function DashboardGeralPage({
     },
     planosAtrasados,
     quadroMesAMes: serieMensal(fichas, ativos, hoje, 12),
+    porSetor: quadroPorSetor(fichas, hoje.getUTCFullYear()),
     custo,
   };
 
