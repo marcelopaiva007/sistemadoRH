@@ -62,7 +62,7 @@ export default async function ColaboradorPage({
   // deixava os seletores da ficha e da Carreira quase vazios.
   const escopoMarca = await empresasDaMesmaMarca(empresaId);
 
-  const [dependentes, documentos, ferias, ausencias, requisitos, certificados, exames, setores, posicoes, candidatosSupervisor, movimentacoes, beneficios, entregasEpi, acidentes, ausenciasElegiveis, checklistDesligamento, entrevistaDesligamento, avaliacoes, metas, pdi, participacoesTreinamento, treinamentosAtivos, candidaturaDeOrigem, checklistIntegracao] =
+  const [dependentes, documentos, ferias, ausencias, requisitos, certificados, exames, setores, posicoes, candidatosSupervisor, movimentacoes, beneficios, entregasEpi, acidentes, ausenciasElegiveis, checklistDesligamento, avaliacoes, metas, pdi, participacoesTreinamento, treinamentosAtivos, candidaturaDeOrigem, checklistIntegracao] =
     await Promise.all([
     prisma.dependente.findMany({ where: { colaboradorId }, orderBy: { nome: "asc" } }),
     prisma.documentoColaborador.findMany({
@@ -208,18 +208,6 @@ export default async function ColaboradorPage({
       where: { colaboradorId },
       orderBy: [{ createdAt: "asc" }],
       select: { id: true, item: true, descricao: true, concluido: true, concluidoPorNome: true },
-    }),
-    prisma.entrevistaDesligamento.findUnique({
-      where: { colaboradorId },
-      select: {
-        dataEntrevista: true,
-        motivoReal: true,
-        recomendariaEmpresa: true,
-        satisfacaoGeral: true,
-        pontosPositivos: true,
-        pontosMelhoria: true,
-        observacoes: true,
-      },
     }),
     prisma.avaliacaoDesempenho.findMany({
       where: { colaboradorId },
@@ -436,7 +424,6 @@ export default async function ColaboradorPage({
         acidentes={acidentes}
         ausenciasElegiveisAcidente={ausenciasElegiveis}
         checklistDesligamento={checklistDesligamento}
-        entrevistaDesligamento={entrevistaDesligamento}
         avaliacoes={avaliacoes}
         competenciasDisponiveis={competenciasDisponiveis}
         metas={metas}

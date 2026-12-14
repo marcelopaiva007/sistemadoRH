@@ -26,6 +26,19 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.232.0",
+    data: "14/12/2026",
+    horario: "12:30",
+    titulo: "Desligamento sem entrevista e sem pesquisa: nada é pedido a quem saiu",
+    itens: [
+      "Decisão da diretoria: o grupo não faz entrevista de desligamento nem pesquisa com o colaborador desligado. No desligamento, o RH registra só a data, o motivo legal e a causa na ficha.",
+      "Saiu o cartão \"Entrevista de desligamento\" da aba Desligamento da ficha. O checklist de saída (devolução de equipamento, acessos, documentos) continua.",
+      "Saiu a pendência \"Desligado sem entrevista\" das Pendências e o indicador e a coluna de entrevista da lista de Registros de desligamento.",
+      "Desligar alguém não cria nem envia mais a Pesquisa de Desligamento. Convite de qualquer pesquisa que estava em aberto continua expirando no desligamento, e desligado não consegue mais responder pesquisa nenhuma.",
+      "Planos de ação do relatório mensal e textos de ajuda deixaram de sugerir entrevista com quem saiu. As entrevistas já registradas antes continuam guardadas no banco, sem aparecer nas telas.",
+    ],
+  },
+  {
     versao: "1.231.0",
     data: "14/12/2026",
     horario: "12:00",

@@ -91,7 +91,6 @@ export function ColaboradorDetalhe({
   tiposMovimentacaoDisponiveis,
   transferencia,
   checklistDesligamento,
-  entrevistaDesligamento,
   avaliacoes,
   competenciasDisponiveis,
   metas,
@@ -135,7 +134,6 @@ export function ColaboradorDetalhe({
   tiposMovimentacaoDisponiveis: Parameters<typeof MovimentacoesCard>[0]["tiposMovimentacaoDisponiveis"];
   transferencia: Parameters<typeof MovimentacoesCard>[0]["transferencia"];
   checklistDesligamento: Parameters<typeof OffboardingCard>[0]["checklist"];
-  entrevistaDesligamento: Parameters<typeof OffboardingCard>[0]["entrevista"];
   avaliacoes: Parameters<typeof DesempenhoCard>[0]["avaliacoes"];
   competenciasDisponiveis: Parameters<typeof DesempenhoCard>[0]["competenciasDisponiveis"];
   metas: Parameters<typeof MetasPdiCard>[0]["metas"];
@@ -524,7 +522,6 @@ export function ColaboradorDetalhe({
               checklistDispensadoEm={colaborador.checklistDispensadoEm}
               checklistDispensadoPorNome={colaborador.checklistDispensadoPorNome}
               checklist={checklistDesligamento}
-              entrevista={entrevistaDesligamento}
             />
           </TabsContent>
         )}

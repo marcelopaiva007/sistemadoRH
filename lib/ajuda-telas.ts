@@ -142,7 +142,7 @@ export const AJUDA_DAS_TELAS = {
         acao: "Registrar um desligamento",
         passos: [
           "Abra a ficha e use a aba correspondente, ou o módulo Desligamentos.",
-          "Data e motivo são o que alimenta o cálculo de turnover e a pesquisa de desligamento.",
+          "Data, motivo e causa — preenchidos pelo RH — são o que alimenta o cálculo de turnover e a análise das saídas. Nada é pedido ao colaborador desligado.",
         ],
       },
     ],

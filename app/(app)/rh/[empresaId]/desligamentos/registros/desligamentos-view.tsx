@@ -34,7 +34,6 @@ type Desligamento = {
   checklistTotal: number;
   checklistConcluido: number;
   checklistDispensado: boolean;
-  temEntrevista: boolean;
   /** Lei 12.506/2011 pelo motivo da saída (lib/prazos-legais.ts). */
   avisoPrevio: { dias: number | null; texto: string };
   /** CLT art. 477 §6º — nulo na transferência dentro do grupo. */
@@ -46,7 +45,7 @@ export function DesligamentosView({
   resumo,
 }: {
   desligamentos: Desligamento[];
-  resumo: { total: number; semChecklist: number; checklistPendente: number; semEntrevista: number };
+  resumo: { total: number; semChecklist: number; checklistPendente: number };
 }) {
   const router = useRouter();
   const [editando, setEditando] = useState<Desligamento | null>(null);
@@ -57,9 +56,8 @@ export function DesligamentosView({
       <div>
         <h1>Registros de desligamento</h1>
         <p className="text-sm text-muted-foreground">
-          Checklist de saída e entrevista de desligamento de todas as pessoas desligadas nesta
-          empresa. Abra a ficha do colaborador para gerar o checklist ou registrar a entrevista. O
-          lápis corrige data, motivo e causa da saída — é por ele que se classificam as saídas antigas.
+          Checklist de saída de todas as pessoas desligadas nesta empresa. Abra a ficha do
+          colaborador para gerar o checklist. O lápis corrige data, motivo e causa da saída — é por ele que se classificam as saídas antigas.
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           Aviso prévio: 30 dias + 3 por ano completo de serviço, até 90 (Lei 12.506/2011), quando a
@@ -69,14 +67,13 @@ export function DesligamentosView({
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Indicador rotulo="Total desligado" valor={resumo.total} />
         <Indicador
           rotulo="Checklist não iniciado / pendente"
           valor={resumo.semChecklist + resumo.checklistPendente}
           estado={resumo.semChecklist + resumo.checklistPendente > 0 ? "alerta" : "padrao"}
         />
-        <Indicador rotulo="Sem entrevista de desligamento" valor={resumo.semEntrevista} />
       </div>
 
       <Card>
@@ -102,7 +99,6 @@ export function DesligamentosView({
                     <TableHead>Aviso prévio</TableHead>
                     <TableHead>Pagar rescisão até</TableHead>
                     <TableHead>Checklist</TableHead>
-                    <TableHead>Entrevista</TableHead>
                     <TableHead className="w-20" />
                   </TableRow>
                 </TableHeader>
@@ -169,26 +165,6 @@ export function DesligamentosView({
                           <Badge variant="secondary">
                             {d.checklistConcluido}/{d.checklistTotal}
                           </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {d.temEntrevista ? (
-                          <Badge variant="default">Registrada</Badge>
-                        ) : d.checklistDispensado ? (
-                          // A dispensa de desligamento antigo cobre a entrevista
-                          // também — mesma regra do contador em page.tsx.
-                          <Badge variant="outline">Dispensada</Badge>
-                        ) : new Date(d.dataDesligamento) < PRIMEIRO_DESLIGAMENTO_COBRADO ? (
-                          // Mesmo corte do checklist ao lado: saída antiga sem
-                          // entrevista é histórico, não fila.
-                          <Badge
-                            variant="outline"
-                            title="Saída até 15/08/2026 — anterior ao uso do sistema, fora da cobrança de pendências"
-                          >
-                            Histórico
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline">Pendente</Badge>
                         )}
                       </TableCell>
                       <TableCell>

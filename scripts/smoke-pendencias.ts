@@ -383,40 +383,27 @@ async function main() {
           "concluído não cobra, mesmo com prazo passado",
         );
 
-        console.log("12. Offboarding: checklist cobra já no aviso prévio; entrevista, só após a saída");
+        console.log("12. Offboarding: checklist cobra já no aviso prévio");
         // Linha de base limpa: o colaborador de teste pode carregar estado real.
-        await tx.entrevistaDesligamento.deleteMany({ where: { colaboradorId: colaborador.id } });
         await tx.colaborador.update({
           where: { id: colaborador.id },
           data: { dataDesligamento: null, checklistDispensado: false },
         });
         const antesOff = await pendenciasDaEmpresa(escopo, tx);
         // Saída marcada para AMANHÃ (aviso prévio): o checklist já precisa
-        // existir; a entrevista de saída ainda não tem como.
+        // existir.
         await tx.colaborador.update({
           where: { id: colaborador.id },
           data: { dataDesligamento: somarDiasUTC(hoje, 1) },
         });
         const comAviso = await pendenciasDaEmpresa(escopo, tx);
         ok(
-          delta(antesOff, comAviso, "desligamentosSemChecklist") === 1 &&
-            delta(antesOff, comAviso, "desligamentosSemEntrevista") === 0,
-          "saída futura: cobra checklist, não cobra entrevista de quem ainda trabalha",
+          delta(antesOff, comAviso, "desligamentosSemChecklist") === 1,
+          "saída futura: cobra checklist",
         );
-        await tx.colaborador.update({
-          where: { id: colaborador.id },
-          data: { dataDesligamento: somarDiasUTC(hoje, -1) },
-        });
         ok(
-          delta(antesOff, await pendenciasDaEmpresa(escopo, tx), "desligamentosSemEntrevista") === 1,
-          "saída ontem sem entrevista conta",
-        );
-        await tx.entrevistaDesligamento.create({
-          data: { empresaId: empresa.id, colaboradorId: colaborador.id, dataEntrevista: hoje },
-        });
-        ok(
-          delta(antesOff, await pendenciasDaEmpresa(escopo, tx), "desligamentosSemEntrevista") === 0,
-          "entrevista registrada sai da fila",
+          !("desligamentosSemEntrevista" in comAviso),
+          "não existe mais pendência de entrevista de desligamento (decisão de 14/12/2026)",
         );
         await tx.colaborador.update({
           where: { id: colaborador.id },
@@ -427,9 +414,8 @@ async function main() {
           "dispensa zera o checklist (regra dos desligamentos anteriores ao sistema)",
         );
         // O corte de 16/08/2026 (PRIMEIRO_DESLIGAMENTO_COBRADO, decisão do CEO
-        // de 20/08): desligamento até 15/08 não cobra checklist NEM entrevista,
+        // de 20/08): desligamento até 15/08 não cobra checklist,
         // mesmo SEM dispensa individual — é passivo histórico da importação.
-        await tx.entrevistaDesligamento.deleteMany({ where: { colaboradorId: colaborador.id } });
         await tx.colaborador.update({
           where: { id: colaborador.id },
           data: {
@@ -439,8 +425,7 @@ async function main() {
         });
         const comCorte = await pendenciasDaEmpresa(escopo, tx);
         ok(
-          delta(antesOff, comCorte, "desligamentosSemChecklist") === 0 &&
-            delta(antesOff, comCorte, "desligamentosSemEntrevista") === 0,
+          delta(antesOff, comCorte, "desligamentosSemChecklist") === 0,
           "desligado até 15/08/2026 não cobra offboarding (corte do início do sistema)",
         );
         await tx.colaborador.update({

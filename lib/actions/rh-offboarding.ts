@@ -125,8 +125,7 @@ export async function corrigirDadosDesligamento(
   }
 
   // Desligamento ANTIGO — anterior ao próprio cadastro no sistema, ou seja,
-  // importado já desligado: não há como cobrar devolução de crachá nem fazer
-  // entrevista de saída. Confirmar data + motivo é o que encerra o assunto,
+  // importado já desligado: não há como cobrar devolução de crachá. Confirmar data + motivo é o que encerra o assunto,
   // então a dispensa do offboarding acontece junto, sozinha (regra do CEO em
   // 07/08/2026). Mesma trava da dispensa manual: quem já tem item de checklist
   // gerado termina os itens em vez de dispensar.
@@ -375,68 +374,6 @@ export async function excluirItemChecklist(
   return { ok: true };
 }
 
-export async function salvarEntrevistaDesligamento(
-  empresaId: string,
-  colaboradorId: string,
-  _prev: ActionResult,
-  formData: FormData,
-): Promise<ActionResult> {
-  const usuario = await requireEmpresaAccess(empresaId);
-
-  const colaborador = await prisma.colaborador.findFirst({
-    where: { id: colaboradorId, empresaId },
-    select: { id: true, nome: true },
-  });
-  if (!colaborador) return { ok: false, error: "Colaborador não encontrado nesta empresa." };
-
-  const dataEntrevista = dataDoFormulario(formData.get("dataEntrevista"));
-  if (!dataEntrevista) return { ok: false, error: "Informe a data da entrevista." };
-
-  const satisfacaoTexto = String(formData.get("satisfacaoGeral") ?? "").trim();
-  const satisfacaoGeral = satisfacaoTexto ? Number.parseInt(satisfacaoTexto, 10) : null;
-  if (satisfacaoGeral !== null && (satisfacaoGeral < 1 || satisfacaoGeral > 5)) {
-    return { ok: false, error: "Satisfação geral deve ser de 1 a 5." };
-  }
-
-  const recomendariaTexto = formData.get("recomendariaEmpresa");
-  const recomendariaEmpresa = recomendariaTexto === "" || recomendariaTexto === null ? null : recomendariaTexto === "true";
-
-  await prisma.entrevistaDesligamento.upsert({
-    where: { colaboradorId },
-    create: {
-      empresaId,
-      colaboradorId,
-      dataEntrevista,
-      motivoReal: String(formData.get("motivoReal") ?? "").trim() || null,
-      recomendariaEmpresa,
-      satisfacaoGeral,
-      pontosPositivos: String(formData.get("pontosPositivos") ?? "").trim() || null,
-      pontosMelhoria: String(formData.get("pontosMelhoria") ?? "").trim() || null,
-      observacoes: String(formData.get("observacoes") ?? "").trim() || null,
-      entrevistadoPorId: usuario?.id ?? null,
-      entrevistadoPorNome: usuario?.name ?? null,
-    },
-    update: {
-      dataEntrevista,
-      motivoReal: String(formData.get("motivoReal") ?? "").trim() || null,
-      recomendariaEmpresa,
-      satisfacaoGeral,
-      pontosPositivos: String(formData.get("pontosPositivos") ?? "").trim() || null,
-      pontosMelhoria: String(formData.get("pontosMelhoria") ?? "").trim() || null,
-      observacoes: String(formData.get("observacoes") ?? "").trim() || null,
-    },
-  });
-
-  await registrarAuditoria({
-    empresaId,
-    acao: "ATUALIZAR",
-    entidade: "EntrevistaDesligamento",
-    entidadeId: colaboradorId,
-    resumo: `Entrevista de desligamento de ${colaborador.nome} registrada (${formatarData(dataEntrevista)}).`,
-    // Motivo real e comentários são dado sensível de opinião/saída — a trilha
-    // registra que a entrevista foi feita, não o conteúdo.
-  });
-
-  revalidatePath(`/rh/${empresaId}/colaboradores/${colaboradorId}`);
-  return { ok: true };
-}
+// `salvarEntrevistaDesligamento` saiu em 14/12/2026 (v1.232.0): o grupo não
+// faz entrevista de desligamento. A tabela EntrevistaDesligamento continua no
+// banco só com o histórico já gravado.

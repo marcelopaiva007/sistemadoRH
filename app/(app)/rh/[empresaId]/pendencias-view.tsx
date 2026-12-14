@@ -33,7 +33,6 @@ import {
   Gavel,
   Target,
   FileX,
-  UserMinus,
   Radar,
   FileUp,
 } from "lucide-react";
@@ -373,18 +372,6 @@ export function PendenciasView({
         "Saída registrada e nenhum item de offboarding criado — nada a devolver, nada a cobrar, nada rastreado. Saídas a partir de 16/08/2026, o início do uso do sistema.",
       href: comFiltro(`/rh/${empresaId}/desligamentos/registros`),
       icon: FileX,
-    },
-    {
-      chave: "desligamentosSemEntrevista",
-      titulo: "Desligado sem entrevista",
-      descricao:
-        // Quem preenche é o RH, não o desligado (definição da empresa em
-        // 26/09/2026): o texto antigo ("o motivo real não foi apurado") soava
-        // como resposta pendente da pessoa que saiu. A ação é do RH — conduzir
-        // a conversa e registrar na ficha, card "Entrevista de desligamento".
-        "O RH ainda não registrou a entrevista de desligamento — conduza a conversa e preencha na ficha do desligado. Saídas a partir de 16/08/2026, o início do uso do sistema.",
-      href: comFiltro(`/rh/${empresaId}/desligamentos/registros`),
-      icon: UserMinus,
     },
     {
       chave: "sinaisAbertos",

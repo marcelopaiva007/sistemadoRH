@@ -172,17 +172,14 @@ export type Pendencias = {
    * DESDE 20/08/2026 só conta saída a partir de 16/08/2026
    * (PRIMEIRO_DESLIGAMENTO_COBRADO em lib/constants-dp.ts, decisão do CEO):
    * desligamento anterior é passivo histórico da importação, sem offboarding
-   * possível de cobrar. O mesmo corte vale em `desligamentosSemEntrevista`,
-   * `desligamentosIncompletos` e no resumo da tela /desligamentos.
+   * possível de cobrar. O mesmo corte vale em `desligamentosIncompletos` e no
+   * resumo da tela /desligamentos.
    */
   desligamentosSemChecklist: number;
 
-  /**
-   * Desligado sem entrevista de saída registrada. Mesmo par da anterior: a tela
-   * /desligamentos já conta (`semEntrevista`), com a mesma dispensa e o mesmo
-   * corte de 16/08/2026 valendo.
-   */
-  desligamentosSemEntrevista: number;
+  // `desligamentosSemEntrevista` saiu em 14/12/2026 (v1.232.0): decisão do
+  // CEO — o grupo não faz entrevista de desligamento nem pesquisa com quem
+  // saiu. No desligamento o RH só registra data, motivo e causa.
 
   /**
    * Sinal CRÍTICO ou ALTO ainda ABERTO na Central — detectado e sem triagem.
@@ -336,7 +333,6 @@ export const ROTULOS_PENDENCIA: Record<keyof Pendencias, string> = {
   disciplinarSemAssinatura: "Medida disciplinar sem assinatura",
   planosAcaoVencidos: "Plano de ação vencido",
   desligamentosSemChecklist: "Desligado sem checklist de saída",
-  desligamentosSemEntrevista: "Desligado sem entrevista de saída",
   sinaisAbertos: "Sinal sem triagem",
   esocialAEnviar: "Evento do eSocial a enviar ao escritório",
 };
@@ -408,7 +404,6 @@ export const zeradas = (): Pendencias => ({
   disciplinarSemAssinatura: 0,
   planosAcaoVencidos: 0,
   desligamentosSemChecklist: 0,
-  desligamentosSemEntrevista: 0,
   sinaisAbertos: 0,
   esocialAEnviar: 0,
 });
@@ -628,14 +623,6 @@ function subconsultasDePendencias(
     // branco ou pelo createdAt — e ainda deixavam 80 casos passar.
     desligamentosSemChecklist: [
       Prisma.sql`FROM rh."Colaborador" x WHERE ${ESCOPO} AND x."dataDesligamento" >= ${corte} AND NOT x."checklistDispensado" AND NOT EXISTS (SELECT 1 FROM rh."ChecklistDesligamento" cd WHERE cd."colaboradorId" = x.id)`,
-    ],
-    // Desligado sem entrevista de saída. Par da anterior, mesma dispensa e
-    // mesmo corte — mas SÓ saída que já aconteceu (`<= hoje`): quem está em
-    // aviso prévio ainda trabalha, e a entrevista de saída dele não tem como
-    // existir. O checklist é diferente de propósito (precisa existir ANTES da
-    // saída); a mesma régua vale no resumo da tela /desligamentos.
-    desligamentosSemEntrevista: [
-      Prisma.sql`FROM rh."Colaborador" x WHERE ${ESCOPO} AND x."dataDesligamento" >= ${corte} AND x."dataDesligamento" <= ${hojeSql} AND NOT x."checklistDispensado" AND NOT EXISTS (SELECT 1 FROM rh."EntrevistaDesligamento" e WHERE e."colaboradorId" = x.id)`,
     ],
     // Sinal ainda sem triagem. `tipo` exclui PLANO_VENCIDO para o mesmo plano
     // não contar duas vezes (ver o comentário no tipo). Sinal de GRUPO/MARCA
@@ -916,8 +903,7 @@ export async function ciclosAEncerrarDaEmpresa(
  * sempre há base para calcular. `Partial<Record<keyof Pendencias, …>>` é a
  * prova de tipo — chave que não é pendência não compila.
  *
- * `desligamentosSemChecklist` e `desligamentosSemEntrevista` compartilham a
- * base: quem nunca desligou ninguém não está com o offboarding "em dia", está
+ * `desligamentosSemChecklist` usa como base os desligados: quem nunca desligou ninguém não está com o offboarding "em dia", está
  * sem o módulo.
  */
 function subconsultasDeRegistro() {
@@ -972,7 +958,6 @@ function subconsultasDeRegistro() {
     disciplinarSemAssinatura: [Prisma.sql`FROM rh."OcorrenciaDisciplinar" x WHERE ${ESCOPO}`],
     planosAcaoVencidos: [Prisma.sql`FROM rh."PlanoAcao" x WHERE ${ESCOPO}`],
     desligamentosSemChecklist: [colaboradorDesligado],
-    desligamentosSemEntrevista: [colaboradorDesligado],
     // Qualquer sinal já detectado nesta empresa, em qualquer status ou
     // gravidade: quem nunca teve sinal nenhum não está "sem sinais críticos",
     // está sem histórico para o zero significar alguma coisa. Sinal de

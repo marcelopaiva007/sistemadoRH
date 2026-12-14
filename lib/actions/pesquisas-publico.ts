@@ -3,7 +3,6 @@
 import { z } from "zod";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { definicaoPesquisa } from "@/lib/pesquisas-catalogo";
 import type { ActionResult } from "@/lib/constants";
 import { ipDaRequisicao } from "@/lib/login-tentativas";
 import { envioPublicoBarrado, LIMITE_RESPOSTA_PESQUISA, MENSAGEM_LIMITE_PUBLICO } from "@/lib/limite-publico";
@@ -70,11 +69,10 @@ export async function responderPesquisa(token: string, _prev: ActionResult, form
     return { ok: false, error: "Este convite não está mais válido." };
   }
   // RD-001: o convite pode ter sido enviado antes do desligamento — revalida
-  // o vínculo na hora de responder, não só na hora de enviar. Exceto pra
-  // tipos cujo catálogo aceita "desligado" (P09-OFF é literalmente pra quem
-  // já saiu) — aí o bloqueio faria a própria pesquisa nunca ser respondida.
-  const aceitaDesligado = definicaoPesquisa(surveyToken.pesquisa.modelo).elegibilidadeVinculo.includes("desligado");
-  if (!surveyToken.colaborador.ativo && !aceitaDesligado) {
+  // o vínculo na hora de responder, não só na hora de enviar. Desde
+  // 14/12/2026 (v1.232.0) não há exceção: o grupo não pede resposta nenhuma
+  // a quem foi desligado (a pesquisa de desligamento P09-OFF saiu).
+  if (!surveyToken.colaborador.ativo) {
     return { ok: false, error: "Este convite não está mais válido." };
   }
 
