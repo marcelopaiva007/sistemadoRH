@@ -26,6 +26,18 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.228.0",
+    data: "14/12/2026",
+    horario: "10:00",
+    titulo: "Pesquisas: convites saem sozinhos ao ativar e são reenviados a cada 4 dias",
+    itens: [
+      "Ao marcar a pesquisa como Ativa, o sistema gera os convites de todos os elegíveis e já envia a primeira leva (Telegram sem limite; e-mail dentro do limite do dia). O que não couber sai no envio automático diário.",
+      "Quem não respondeu recebe o convite de novo a cada 4 dias, contados do último envio para aquela pessoa, enquanto a pesquisa estiver ativa. Vale para todos os tipos de pesquisa, inclusive NR-01, eNPS e Clima.",
+      "NR-01, eNPS e Clima deixam de ter lembretes em dias fixos (3, 7 e 13 após a ativação); o encerramento automático no dia 15 continua.",
+      "Corrigido: os 3 lembretes das demais pesquisas podiam sair em dias seguidos.",
+    ],
+  },
+  {
     versao: "1.227.0",
     data: "14/12/2026",
     horario: "09:00",

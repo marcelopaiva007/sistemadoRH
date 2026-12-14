@@ -30,23 +30,36 @@ export function AcoesPesquisa({
 }) {
   const proximo = PROXIMO_STATUS[status];
 
+  const [salvando, setSalvando] = useState(false);
+
   async function avancarStatus() {
-    if (!proximo) return;
-    const result = await alterarStatusPesquisa(
-      empresaId,
-      pesquisaId,
-      proximo as "ACTIVE" | "FINISHED" | "ARCHIVED",
-    );
-    if (result.ok) toast.success(`Pesquisa marcada como "${statusPesquisaLabel(proximo)}".`);
-    else toast.error(result.error);
+    if (!proximo || salvando) return;
+    // Ativar gera e envia os convites na mesma chamada — pode levar alguns
+    // segundos; o botão trava para não disparar duas vezes.
+    setSalvando(true);
+    try {
+      const result = await alterarStatusPesquisa(
+        empresaId,
+        pesquisaId,
+        proximo as "ACTIVE" | "FINISHED" | "ARCHIVED",
+      );
+      if (result.ok) toast.success(result.message ?? `Pesquisa marcada como "${statusPesquisaLabel(proximo)}".`);
+      else toast.error(result.error);
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Badge variant="secondary">{statusPesquisaLabel(status)}</Badge>
       {proximo && (
-        <Button type="button" size="sm" variant="outline" onClick={avancarStatus}>
-          Marcar como {statusPesquisaLabel(proximo)}
+        <Button type="button" size="sm" variant="outline" onClick={avancarStatus} disabled={salvando}>
+          {salvando
+            ? proximo === "ACTIVE"
+              ? "Ativando e enviando convites…"
+              : "Salvando…"
+            : `Marcar como ${statusPesquisaLabel(proximo)}`}
         </Button>
       )}
       <ExcluirPesquisaButton empresaId={empresaId} pesquisaId={pesquisaId} />
