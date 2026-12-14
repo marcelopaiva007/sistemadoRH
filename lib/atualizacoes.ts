@@ -26,6 +26,17 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.226.1",
+    data: "14/12/2026",
+    horario: "08:30",
+    titulo: "Backup diário do banco volta a rodar, agora pelo GitHub Actions",
+    itens: [
+      "A rotina de backup do banco precisava do programa pg_dump, que não existe nas funções da Vercel. Por isso estava fora da agenda e não rodava. Agora o backup roda todo dia às 06h pelo GitHub Actions e vai para o mesmo bucket do Backblaze (db/AAAA-MM-DD.sql.gz).",
+      "Para funcionar, o repositório precisa dos segredos BACKUP_DATABASE_URL, B2_KEY_ID, B2_APPLICATION_KEY e B2_BUCKET. Sem eles, o backup falha no 1º passo dizendo qual falta, e o GitHub avisa por e-mail.",
+      "Tela Rotinas: o backup aparece como \"Fora da Vercel\", com o lugar onde acompanhar, e deixa de contar como problema.",
+    ],
+  },
+  {
     versao: "1.226.0",
     data: "14/12/2026",
     horario: "08:00",
