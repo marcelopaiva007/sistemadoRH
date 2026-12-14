@@ -87,6 +87,7 @@
     "smoke:relatorio-gerencial": "tsx scripts/smoke-relatorio-gerencial.ts",
     "test:regularizacao-desligamentos": "tsx scripts/test-regularizacao-desligamentos.ts",
     "test:rotinas": "tsx scripts/test-rotinas.ts",
+    "test:relatorio-indicadores": "tsx scripts/test-relatorio-indicadores.ts",
     "smoke:regularizacao-desligamentos": "tsx scripts/smoke-regularizacao-desligamentos.ts",
     "smoke:pesquisa-enps": "tsx scripts/smoke-pesquisa-enps.ts",
     "smoke:pesquisa-onboarding": "tsx scripts/smoke-pesquisa-onboarding.ts",

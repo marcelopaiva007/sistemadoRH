@@ -62,6 +62,8 @@ jobs:
         run: npx tsx scripts/test-regularizacao-desligamentos.ts
       - name: Rotinas automáticas (catálogo × vercel.json × rotas)
         run: npx tsx scripts/test-rotinas.ts
+      - name: Indicadores do relatório gerencial (absenteísmo, bons desempenhos, quadro × negócio)
+        run: npx tsx scripts/test-relatorio-indicadores.ts
       - name: Risco de férias em dobro (CLT art. 134 e 137)
         run: npx tsx scripts/test-ferias-risco-dobra.ts
       - name: Regras da CLT de férias (art. 130, 133, 134, 135 e 145)

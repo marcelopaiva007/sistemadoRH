@@ -1,4 +1,6 @@
 import { empresasVisiveis, requireEmpresaAccess } from "@/lib/rh-auth-guard";
+import { whereUsuariosDoGrupoDaEmpresa } from "@/lib/grupo";
+import { PAPEL_PORTAL } from "@/lib/delegacoes/acesso-colaborador";
 import { prisma } from "@/lib/prisma";
 import { PlanosAcaoView } from "./planos-acao-view";
 
@@ -32,7 +34,7 @@ export default async function PlanosAcaoPage({
   const pedidas = (empresasParam ?? "").split(",").filter(Boolean);
   const escopo = pedidas.length === 0 ? visiveis : pedidas.filter((id) => visiveis.includes(id));
 
-  const [planos, setores] = await Promise.all([
+  const [planos, setores, usuarios] = await Promise.all([
     prisma.planoAcao.findMany({
       where: { empresaId: { in: escopo } },
       orderBy: [{ status: "asc" }, { prazo: "asc" }],
@@ -40,6 +42,7 @@ export default async function PlanosAcaoPage({
         id: true,
         titulo: true,
         descricao: true,
+        responsavelId: true,
         responsavelNome: true,
         prazo: true,
         status: true,
@@ -54,7 +57,14 @@ export default async function PlanosAcaoPage({
       },
     }),
     prisma.setor.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    // Responsável = usuário do sistema (v1.224.0). Mesma lista do dono na
+    // Central de Sinais: ativos do grupo dono do CNPJ da rota, sem portal.
+    prisma.user.findMany({
+      where: { ativo: true, role: { not: PAPEL_PORTAL }, ...whereUsuariosDoGrupoDaEmpresa(empresaId) },
+      orderBy: { nome: "asc" },
+      select: { id: true, nome: true },
+    }),
   ]);
 
-  return <PlanosAcaoView empresaId={empresaId} planos={planos} setores={setores} />;
+  return <PlanosAcaoView empresaId={empresaId} planos={planos} setores={setores} usuarios={usuarios} />;
 }
