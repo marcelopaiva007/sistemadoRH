@@ -94,3 +94,43 @@ export function custoDeHoje(folha: number, beneficios: number, ativos: number, c
     cobertura >= COBERTURA_MINIMA_FOLHA && comSalario > 0 ? folha / comSalario + beneficios / ativos : null;
   return { folha, beneficios, ativos, comSalario, custoMedioPorPessoa, cobertura };
 }
+
+// ── Por setor (v1.230.0, pedido do CEO em 14/12/2026) ──────────────────────
+// Quadro ativo de hoje e desligamentos do ano, setor a setor, a partir das
+// mesmas fichas dos cartões (mesmo escopo). Setor é uma linha por CNPJ: o
+// "Comercial" de dois CNPJs soma junto, pela chave normalizada do nome — a
+// mesma regra de Desligamentos e do Painel do setor. Desligado conta no setor
+// da época (retrato), e transferência dentro do grupo não é desligamento.
+
+export type FichaParaSetor = {
+  ativo: boolean;
+  setor: string;
+  chaveSetor: string;
+  dataDesligamento: Date | null;
+  saidaPorTransferencia: boolean;
+};
+
+export type BarraDoSetor = { chave: string; setor: string; ativos: number; desligamentosNoAno: number };
+
+export function quadroPorSetor(fichas: FichaParaSetor[], ano: number): BarraDoSetor[] {
+  const grupos = new Map<string, { nomes: Map<string, number>; ativos: number; desligamentosNoAno: number }>();
+  for (const f of fichas) {
+    const saiuNoAno =
+      !f.ativo && !f.saidaPorTransferencia && f.dataDesligamento !== null && f.dataDesligamento.getUTCFullYear() === ano;
+    if (!f.ativo && !saiuNoAno) continue;
+    const g = grupos.get(f.chaveSetor) ?? { nomes: new Map(), ativos: 0, desligamentosNoAno: 0 };
+    g.nomes.set(f.setor, (g.nomes.get(f.setor) ?? 0) + 1);
+    if (f.ativo) g.ativos++;
+    else g.desligamentosNoAno++;
+    grupos.set(f.chaveSetor, g);
+  }
+  return [...grupos.entries()]
+    .map(([chave, g]) => ({
+      chave,
+      // Nome exibido: a grafia mais usada no grupo de CNPJs.
+      setor: [...g.nomes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))[0][0],
+      ativos: g.ativos,
+      desligamentosNoAno: g.desligamentosNoAno,
+    }))
+    .sort((a, b) => b.ativos - a.ativos || b.desligamentosNoAno - a.desligamentosNoAno || a.setor.localeCompare(b.setor, "pt-BR"));
+}

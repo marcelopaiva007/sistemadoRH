@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MesDaComparacao } from "@/lib/desligamentos/analises";
-import type { CustoDeHoje, PontoDaFolha } from "@/lib/dashboard-geral";
+import type { BarraDoSetor, CustoDeHoje, PontoDaFolha } from "@/lib/dashboard-geral";
 
 export type DadosDoDashboard = {
   empresas: number;
@@ -24,12 +24,14 @@ export type DadosDoDashboard = {
   };
   planosAtrasados: number;
   quadroMesAMes: MesDaComparacao[];
+  porSetor: BarraDoSetor[];
   /** null = quem abriu a tela não é da direção: o bloco de custo nem saiu do servidor. */
   custo: { hoje: CustoDeHoje; folhaMesAMes: PontoDaFolha[] } | null;
 };
 
 const carregando = () => <div className="h-64 animate-pulse bg-muted" />;
 const GraficoQuadro = dynamic(() => import("./graficos").then((m) => ({ default: m.GraficoQuadro })), { ssr: false, loading: carregando });
+const GraficoPorSetor = dynamic(() => import("./graficos").then((m) => ({ default: m.GraficoPorSetor })), { ssr: false, loading: carregando });
 const GraficoFolha = dynamic(() => import("./graficos").then((m) => ({ default: m.GraficoFolha })), { ssr: false, loading: carregando });
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -159,6 +161,23 @@ export function DashboardGeralView({ empresaId, dados }: { empresaId: string; da
           </Card>
         )}
       </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Por setor</CardTitle>
+          <CardDescription>
+            Ativos hoje e desligamentos de {dados.turnover.ano} em cada setor (o mesmo setor em vários CNPJs soma junto; quem saiu conta no
+            setor em que estava; transferência no grupo não conta).{" "}
+            <Link href={link("painel-setor")} className="underline underline-offset-2">Abrir o Painel do setor</Link>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {dados.porSetor.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Nenhum setor com gente no recorte.</p>
+          ) : (
+            <GraficoPorSetor serie={dados.porSetor} ano={dados.turnover.ano} />
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
