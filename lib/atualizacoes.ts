@@ -26,6 +26,15 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.227.1",
+    data: "14/12/2026",
+    horario: "09:45",
+    titulo: "Caixa de documentos sobe para o topo do menu, logo abaixo do Dashboard",
+    itens: [
+      "A Caixa de documentos saiu de Departamento pessoal e virou item próprio no menu do RH, logo abaixo do Dashboard: é por ela que se incluem os documentos.",
+    ],
+  },
+  {
     versao: "1.227.0",
     data: "14/12/2026",
     horario: "09:00",
