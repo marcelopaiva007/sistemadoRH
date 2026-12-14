@@ -7,6 +7,8 @@ import { empresasVisiveis, requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { registrarAuditoria } from "@/lib/audit";
 import { dataDoFormulario, formatarData } from "@/lib/datas";
 import { STATUS_PLANO_ACAO } from "@/lib/constants-rh";
+import { whereUsuariosDoGrupoDaEmpresa } from "@/lib/grupo";
+import { PAPEL_PORTAL } from "@/lib/delegacoes/acesso-colaborador";
 import type { ActionResult } from "@/lib/constants";
 
 const VALORES_STATUS = STATUS_PLANO_ACAO.map((s) => s.value);
@@ -14,7 +16,7 @@ const VALORES_STATUS = STATUS_PLANO_ACAO.map((s) => s.value);
 const planoSchema = z.object({
   titulo: z.string().trim().min(3, "Descreva a ação"),
   descricao: z.string().trim().optional(),
-  responsavelNome: z.string().trim().optional(),
+  responsavelId: z.string().trim().optional(),
   setorId: z.string().trim().optional(),
   pesquisaId: z.string().trim().optional(),
   dimensaoCodigo: z.string().trim().optional(),
@@ -25,7 +27,7 @@ export async function criarPlanoAcao(empresaId: string, _prev: ActionResult, for
   const raw = {
     titulo: formData.get("titulo"),
     descricao: formData.get("descricao") || undefined,
-    responsavelNome: formData.get("responsavelNome") || undefined,
+    responsavelId: formData.get("responsavelId") || undefined,
     setorId: formData.get("setorId") || undefined,
     pesquisaId: formData.get("pesquisaId") || undefined,
     dimensaoCodigo: formData.get("dimensaoCodigo") || undefined,
@@ -44,13 +46,16 @@ export async function criarPlanoAcao(empresaId: string, _prev: ActionResult, for
     const pesquisa = await prisma.pesquisa.findFirst({ where: { id: parsed.data.pesquisaId, empresaId } });
     if (!pesquisa) return { ok: false, error: "Pesquisa não encontrada nesta empresa." };
   }
+  const responsavel = parsed.data.responsavelId ? await usuarioResponsavel(empresaId, parsed.data.responsavelId) : null;
+  if (parsed.data.responsavelId && !responsavel) return { ok: false, error: "Responsável não encontrado entre os usuários ativos." };
 
   const plano = await prisma.planoAcao.create({
     data: {
       empresaId,
       titulo: parsed.data.titulo,
       descricao: parsed.data.descricao || null,
-      responsavelNome: parsed.data.responsavelNome || null,
+      responsavelId: responsavel?.id ?? null,
+      responsavelNome: responsavel?.nome ?? null,
       setorId: parsed.data.setorId || null,
       pesquisaId: parsed.data.pesquisaId || null,
       dimensaoCodigo: parsed.data.dimensaoCodigo || null,
@@ -115,8 +120,53 @@ async function planoVisivel(usuario: Awaited<ReturnType<typeof requireEmpresaAcc
   const visiveis = await empresasVisiveis(usuario);
   return prisma.planoAcao.findFirst({
     where: { id, empresaId: { in: visiveis } },
-    select: { titulo: true, empresaId: true, status: true },
+    select: { titulo: true, empresaId: true, status: true, responsavelId: true, responsavelNome: true },
   });
+}
+
+/**
+ * Responsável é USUÁRIO do sistema (v1.224.0, pedido do CEO em 13/12/2026:
+ * "relaciona aos usuários que tem no sistema"). Até aqui era texto livre, e o
+ * placar do relatório mensal contava "Diretoria" e "RH" como se fossem gente.
+ * Mesma lista do dono na Central de Sinais: ativo, do GRUPO dono do CNPJ do
+ * plano, sem conta de portal do colaborador.
+ */
+async function usuarioResponsavel(empresaId: string, userId: string) {
+  return prisma.user.findFirst({
+    where: { id: userId, ativo: true, role: { not: PAPEL_PORTAL }, ...whereUsuariosDoGrupoDaEmpresa(empresaId) },
+    select: { id: true, nome: true },
+  });
+}
+
+/**
+ * Troca (ou tira) a pessoa responsável. Ação encerrada não muda de dono: o
+ * placar do relatório já contou a entrega para quem estava lá.
+ */
+export async function definirResponsavelPlanoAcao(empresaId: string, id: string, userId: string | null): Promise<ActionResult> {
+  const usuario = await requireEmpresaAccess(empresaId);
+  const plano = await planoVisivel(usuario, id);
+  if (!plano) return { ok: false, error: "Plano de ação não encontrado." };
+  if (plano.status === "CONCLUIDO" || plano.status === "CANCELADO") {
+    return { ok: false, error: "A ação já foi encerrada — o responsável não muda mais." };
+  }
+  if ((userId ?? null) === (plano.responsavelId ?? null)) return { ok: true };
+
+  const responsavel = userId ? await usuarioResponsavel(plano.empresaId, userId) : null;
+  if (userId && !responsavel) return { ok: false, error: "Responsável não encontrado entre os usuários ativos." };
+
+  await prisma.planoAcao.update({
+    where: { id },
+    data: { responsavelId: responsavel?.id ?? null, responsavelNome: responsavel?.nome ?? null },
+  });
+  await registrarAuditoria({
+    empresaId: plano.empresaId,
+    acao: "ATUALIZAR",
+    entidade: "PlanoAcao",
+    entidadeId: id,
+    resumo: `Plano de ação "${plano.titulo}": responsável ${plano.responsavelNome ?? "nenhum"} → ${responsavel?.nome ?? "sem pessoa definida"}.`,
+  });
+  revalidatePath(`/rh/${empresaId}/planos-acao`);
+  return { ok: true };
 }
 
 /**
