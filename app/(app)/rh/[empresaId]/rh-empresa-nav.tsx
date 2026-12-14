@@ -295,6 +295,9 @@ export function RHEmpresaNav({ empresaId }: { empresaId: string }) {
   return (
     <NavLateral
       topo={{ href: base, label: "Pendências", exato: true, contador: totalPendencias }}
+      // Dashboard (v1.227.0, pedido do CEO): logo abaixo de Pendências, com o
+      // mesmo peso — é a leitura de um minuto, não mais uma tela de Gestão.
+      abaixoDoTopo={[{ href: `${base}/dashboard-geral`, label: "Dashboard" }]}
       grupos={grupos}
     />
   );

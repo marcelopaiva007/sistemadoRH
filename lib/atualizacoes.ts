@@ -26,6 +26,18 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.227.0",
+    data: "14/12/2026",
+    horario: "09:00",
+    titulo: "Dashboard: pessoas, turnover e custo numa tela, logo abaixo de Pendências",
+    itens: [
+      "Nova tela Dashboard, logo abaixo de Pendências no menu do RH, com cartões de ativos, desligamentos do mês (contra o mês anterior), turnover do ano contra a meta (com o ritmo até dezembro) e planos de ação atrasados. Cada cartão abre a tela de origem.",
+      "Gráfico de funcionários mês a mês (12 meses), com admissões e desligamentos. Transferência no grupo não conta.",
+      "Só para Diretoria e administradores: folha + benefícios do mês, custo médio por pessoa e o custo da folha mês a mês, medido na foto mensal. Mês sem foto não é reconstruído, porque o sistema não guarda histórico de salário, e o mês com menos da metade do quadro com salário cadastrado aparece mais claro. Para os demais, as consultas de salário nem rodam.",
+      "Segue o filtro de marca e CNPJ do topo, como o Painel executivo.",
+    ],
+  },
+  {
     versao: "1.226.1",
     data: "14/12/2026",
     horario: "08:30",

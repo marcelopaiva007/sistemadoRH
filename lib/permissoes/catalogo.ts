@@ -101,6 +101,7 @@ export const AREAS_RH: GrupoDeAreas[] = [
   {
     titulo: "Gestão",
     areas: [
+      { slug: "dashboard-geral", label: "Dashboard", soLeitura: true },
       { slug: "painel", label: "Painel executivo", soLeitura: true },
       { slug: "placar", label: "Placar do grupo", soLeitura: true },
       { slug: "painel-setor", label: "Painel do setor", soLeitura: true },

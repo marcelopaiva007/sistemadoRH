@@ -89,6 +89,32 @@ export function rotuloDeDuracao(segundos: number): string {
 }
 
 export const GUIAS: Guia[] = [
+  {
+    slug: "dashboard-geral",
+    titulo: "Dashboard",
+    paraQue: "É a leitura de um minuto: pessoas, turnover contra a meta e custo de pessoal.",
+    alimenta: "Nada é digitado: cada número vem das fichas, dos desligamentos, dos planos e da foto mensal.",
+    passos: [
+      {
+        titulo: "Cada número abre a tela que o explica",
+        fala: "Clique num cartão para ir à tela de origem: ativos abre Colaboradores, desligamentos e turnover abrem Desligamentos, planos atrasados abrem Planos de ação.",
+        cena: "cartoes",
+        rotulos: ["Ativos|167", "Desligamentos no mês|12", "Turnover|14%", "Planos atrasados|2"],
+      },
+      {
+        titulo: "Funcionários mês a mês",
+        fala: "A linha é o quadro no fim de cada mês; as barras, quem entrou e quem saiu. Transferência entre empresas do grupo não conta como entrada nem saída.",
+        cena: "grafico",
+        rotulos: ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun"],
+      },
+      {
+        titulo: "Custo só para a direção",
+        fala: "O bloco de custo aparece só para Diretoria e administradores. A folha é o salário base cadastrado, sem encargos: o custo real é maior. Mês sem foto mensal não é inventado — a série cresce um mês por vez.",
+        cena: "alerta",
+        rotulos: ["Folha sem encargos", "Só a direção vê", "Um mês por vez"],
+      },
+    ],
+  },
   // ─────────────────────────── Porta de entrada ───────────────────────────
   {
     slug: "",

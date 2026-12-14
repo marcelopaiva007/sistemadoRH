@@ -101,14 +101,17 @@ function useRecolhidos(): Record<string, boolean> {
 
 export function NavLateral({
   topo,
+  abaixoDoTopo = [],
   grupos,
 }: {
   topo?: ItemNavLateral & { contador?: number | null };
+  /** Itens soltos logo abaixo do de topo, com o mesmo peso dele (o Dashboard, no RH). */
+  abaixoDoTopo?: ItemNavLateral[];
   grupos: GrupoNavLateral[];
 }) {
   const pathname = usePathname();
   const recolhidos = useRecolhidos();
-  const todos = [...(topo ? [topo] : []), ...grupos.flatMap((g) => g.itens)];
+  const todos = [...(topo ? [topo] : []), ...abaixoDoTopo, ...grupos.flatMap((g) => g.itens)];
   const ativo = hrefAtivo(pathname, todos);
 
   // O filtro de marca/CNPJ da barra de topo (`?empresas=`) ACOMPANHA o clique
@@ -143,6 +146,22 @@ export function NavLateral({
           )}
         </Link>
       )}
+      {abaixoDoTopo.map((item) => (
+        <Link
+          key={item.href}
+          href={comFiltro(item.href)}
+          aria-current={ativo === item.href ? "page" : undefined}
+          className={cn(
+            "flex h-[34px] shrink-0 items-center gap-2 border-l-2 pr-2 pl-3 text-sm whitespace-nowrap transition-colors md:-mt-3",
+            ativo === item.href
+              ? "border-primary font-extrabold text-primary"
+              : "border-transparent font-semibold text-foreground hover:bg-card",
+          )}
+        >
+          <span className="md:truncate">{item.label}</span>
+          {item.badge}
+        </Link>
+      ))}
 
       {grupos.map((grupo) => {
         const chave = grupo.titulo ?? "";
