@@ -66,10 +66,9 @@ const GRUPOS: GrupoDoMenu[] = [
     titulo: "Departamento pessoal",
     itens: [
       { slug: "aprovacoes", label: "Aprovações" },
-      // Logo depois de Aprovações: o que chega do contador (contracheques,
-      // ASOs, atestados) entra por aqui, e a IA encaminha. A fila "Para
-      // conferir" também conta em Pendências.
-      { slug: "caixa-documentos", label: "Caixa de documentos" },
+      // A Caixa de documentos saiu daqui em v1.227.1 (pedido do CEO,
+      // 14/12/2026): virou item solto logo abaixo do Dashboard — ver
+      // `abaixoDoTopo` no fim do arquivo.
       { slug: "contracheques", label: "Contracheques" },
       { slug: "mensagens", label: "Mensagens" },
       { slug: "informativos", label: "Informativos" },
@@ -192,9 +191,17 @@ const GRUPOS: GrupoDoMenu[] = [
  * fica sem saber se está na mesma tela.
  */
 /** As telas do módulo, para a busca global (components/busca-global.tsx). */
-export const TELAS_RH = GRUPOS.flatMap((g) => g.itens.map((i) => ({ slug: i.slug, label: i.label, grupo: g.titulo })));
+// A Caixa de documentos é item solto (fora dos grupos) desde v1.227.1 — entra
+// à mão aqui e na trilha para continuar achável na busca.
+const CAIXA_DOCUMENTOS = { slug: "caixa-documentos", label: "Caixa de documentos" };
+
+export const TELAS_RH = [
+  { ...CAIXA_DOCUMENTOS, grupo: "Início" },
+  ...GRUPOS.flatMap((g) => g.itens.map((i) => ({ slug: i.slug, label: i.label, grupo: g.titulo }))),
+];
 
 export const ROTULO_DO_MODULO: Record<string, string> = {
+  [CAIXA_DOCUMENTOS.slug]: CAIXA_DOCUMENTOS.label,
   ...Object.fromEntries(GRUPOS.flatMap(g => g.itens.map(i => [i.slug, i.label]))),
   // A trilha (components/trilha.tsx) resolve o módulo pelo PRIMEIRO pedaço do
   // caminho, e o módulo em `/ponto/...` é o Ponto inteiro — não a primeira
@@ -297,7 +304,14 @@ export function RHEmpresaNav({ empresaId }: { empresaId: string }) {
       topo={{ href: base, label: "Pendências", exato: true, contador: totalPendencias }}
       // Dashboard (v1.227.0, pedido do CEO): logo abaixo de Pendências, com o
       // mesmo peso — é a leitura de um minuto, não mais uma tela de Gestão.
-      abaixoDoTopo={[{ href: `${base}/dashboard-geral`, label: "Dashboard" }]}
+      // Caixa de documentos (v1.227.1, pedido do CEO em 14/12/2026): item
+      // solto logo abaixo do Dashboard, fora de Departamento pessoal — é por
+      // onde se incluem os documentos (contracheques, ASOs, atestados) que a
+      // IA encaminha. A fila "Para conferir" também conta em Pendências.
+      abaixoDoTopo={[
+        { href: `${base}/dashboard-geral`, label: "Dashboard" },
+        { href: `${base}/${CAIXA_DOCUMENTOS.slug}`, label: CAIXA_DOCUMENTOS.label },
+      ]}
       grupos={grupos}
     />
   );
