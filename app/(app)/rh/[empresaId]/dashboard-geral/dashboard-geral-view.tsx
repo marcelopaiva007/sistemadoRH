@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MesDaComparacao } from "@/lib/desligamentos/analises";
-import type { BarraDoSetor, CustoDeHoje, PontoDaFolha } from "@/lib/dashboard-geral";
+import type { CustoDeHoje, PontoDaFolha, SetorMesAMes } from "@/lib/dashboard-geral";
 
 export type DadosDoDashboard = {
   empresas: number;
@@ -24,14 +25,13 @@ export type DadosDoDashboard = {
   };
   planosAtrasados: number;
   quadroMesAMes: MesDaComparacao[];
-  porSetor: BarraDoSetor[];
+  porSetor: SetorMesAMes[];
   /** null = quem abriu a tela não é da direção: o bloco de custo nem saiu do servidor. */
   custo: { hoje: CustoDeHoje; folhaMesAMes: PontoDaFolha[] } | null;
 };
 
 const carregando = () => <div className="h-64 animate-pulse bg-muted" />;
 const GraficoQuadro = dynamic(() => import("./graficos").then((m) => ({ default: m.GraficoQuadro })), { ssr: false, loading: carregando });
-const GraficoPorSetor = dynamic(() => import("./graficos").then((m) => ({ default: m.GraficoPorSetor })), { ssr: false, loading: carregando });
 const GraficoFolha = dynamic(() => import("./graficos").then((m) => ({ default: m.GraficoFolha })), { ssr: false, loading: carregando });
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -161,23 +161,68 @@ export function DashboardGeralView({ empresaId, dados }: { empresaId: string; da
           </Card>
         )}
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Por setor</CardTitle>
-          <CardDescription>
-            Ativos hoje e desligamentos de {dados.turnover.ano} em cada setor (o mesmo setor em vários CNPJs soma junto; quem saiu conta no
-            setor em que estava; transferência no grupo não conta).{" "}
-            <Link href={link("painel-setor")} className="underline underline-offset-2">Abrir o Painel do setor</Link>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {dados.porSetor.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">Nenhum setor com gente no recorte.</p>
-          ) : (
-            <GraficoPorSetor serie={dados.porSetor} ano={dados.turnover.ano} />
-          )}
-        </CardContent>
-      </Card>
+      <QuadroPorSetor setores={dados.porSetor} />
     </div>
+  );
+}
+
+function QuadroPorSetor({ setores }: { setores: SetorMesAMes[] }) {
+  const [chave, setChave] = useState(setores[0]?.chave ?? "");
+  const atual = setores.find((s) => s.chave === chave) ?? setores[0];
+  const desde = atual?.serie[0]?.mes;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Funcionários mês a mês por setor</CardTitle>
+        <CardDescription>
+          Escolha o setor: o mesmo gráfico de cima, só com as pessoas dele. A seta mostra quanto o quadro do setor mudou desde o fim de{" "}
+          {desde ?? "—"}.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {!atual ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Nenhum setor com gente no recorte.</p>
+        ) : (
+          <>
+            <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Setor">
+              {setores.map((s) => {
+                const ativo = s.chave === atual.chave;
+                const cor = s.variacao > 0 ? "text-success" : s.variacao < 0 ? "text-destructive" : "text-muted-foreground";
+                const seta = s.variacao > 0 ? `▲ ${s.variacao}` : s.variacao < 0 ? `▼ ${-s.variacao}` : "=";
+                return (
+                  <button
+                    key={s.chave}
+                    type="button"
+                    role="tab"
+                    aria-selected={ativo}
+                    onClick={() => setChave(s.chave)}
+                    className={
+                      "rounded-md border px-3 py-1.5 text-left text-xs transition-colors " +
+                      (ativo ? "border-foreground bg-foreground/5 font-semibold" : "border-border hover:bg-muted")
+                    }
+                  >
+                    {s.setor} <span className="tabular-nums">· {s.ativos}</span>{" "}
+                    <span className={"tabular-nums " + cor}>{seta}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mb-2 text-sm">
+              <span className="font-semibold">{atual.setor}</span>: {atual.serie[0]?.quadro ?? 0} no fim de {desde} → {atual.ativos} hoje{" "}
+              <span className={atual.variacao > 0 ? "text-success" : atual.variacao < 0 ? "text-destructive" : "text-muted-foreground"}>
+                ({atual.variacao > 0 ? "+" : ""}
+                {atual.variacao})
+              </span>
+            </div>
+            <GraficoQuadro serie={atual.serie} />
+            <p className="mt-2 text-xs text-muted-foreground">
+              Cada pessoa conta no setor em que estava em cada mês: a troca de setor registrada em Movimentações move a linha sem contar
+              como admissão nem desligamento. Troca feita direto no cadastro, sem Movimentação, aparece no setor de hoje desde a admissão.
+              Transferência entre CNPJs do grupo não conta como admissão nem desligamento.
+            </p>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
