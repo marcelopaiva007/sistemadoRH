@@ -26,6 +26,18 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.231.0",
+    data: "14/12/2026",
+    horario: "12:00",
+    titulo: "Dashboard: funcionários mês a mês por setor",
+    itens: [
+      "O bloco \"Por setor\" virou o gráfico de funcionários mês a mês de cada setor (admissões, desligamentos e a linha do quadro), para ver se o setor está crescendo ou diminuindo.",
+      "Cada setor aparece num botão com o quadro de hoje e a seta de quanto mudou em 12 meses; um clique troca o gráfico.",
+      "Quem trocou de setor (registrado em Movimentações) conta no setor em que estava em cada mês. \"Não definido\" e \"Demitidos\" aparecem como \"Sem setor definido\".",
+      "A linha de funcionários passa a ser grafite, para não se confundir com o vermelho dos desligamentos.",
+    ],
+  },
+  {
     versao: "1.230.0",
     data: "14/12/2026",
     horario: "11:40",

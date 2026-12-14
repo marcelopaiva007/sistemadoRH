@@ -9,6 +9,10 @@
 // reconstruído com o salário de hoje — isso desenharia uma folha que nunca
 // existiu. A série cresce um mês por vez.
 
+import { somarMesesUTC } from "@/lib/datas";
+import { ehSetorSemSetor } from "@/lib/retrato-desligamento";
+import type { MesDaComparacao } from "@/lib/desligamentos/analises";
+
 /** Abaixo desta cobertura de salário cadastrado, a soma não descreve o quadro (mesmo corte do Painel executivo e do Placar). */
 export const COBERTURA_MINIMA_FOLHA = 0.5;
 
@@ -95,42 +99,139 @@ export function custoDeHoje(folha: number, beneficios: number, ativos: number, c
   return { folha, beneficios, ativos, comSalario, custoMedioPorPessoa, cobertura };
 }
 
-// ── Por setor (v1.230.0, pedido do CEO em 14/12/2026) ──────────────────────
-// Quadro ativo de hoje e desligamentos do ano, setor a setor, a partir das
-// mesmas fichas dos cartões (mesmo escopo). Setor é uma linha por CNPJ: o
-// "Comercial" de dois CNPJs soma junto, pela chave normalizada do nome — a
-// mesma regra de Desligamentos e do Painel do setor. Desligado conta no setor
-// da época (retrato), e transferência dentro do grupo não é desligamento.
+// ── Funcionários mês a mês por setor (v1.231.0, pedido do CEO em 14/12/2026)
+// O mesmo gráfico de "Funcionários mês a mês", um setor por vez, para ver se o
+// setor está crescendo ou encolhendo. Mesmas fichas e mesmo escopo dos cartões.
+//
+// Regras:
+// - O setor de cada pessoa em cada mês é o da ÉPOCA: a troca de setor
+//   registrada em Movimentações tira a pessoa de um setor e põe no outro no
+//   mês da troca — não é admissão nem desligamento, só move a linha. Troca
+//   feita direto no cadastro, sem Movimentação, o sistema não tem como datar:
+//   a pessoa aparece no setor de hoje desde a admissão.
+// - Admissão conta no setor em que a pessoa entrou; desligamento, no setor em
+//   que estava ao sair (retrato). Transferência entre CNPJs do grupo não conta
+//   como admissão nem desligamento (mesma regra do gráfico geral).
+// - O mesmo setor em vários CNPJs soma junto (chave normalizada do nome);
+//   "Não definido"/"Demitidos" viram um grupo só, "Sem setor definido".
+// - Quadro de cada mês = quem estava no recorte no último dia do mês (no mês
+//   corrente, os ativos de hoje). Somando todos os setores dá a linha geral.
 
-export type FichaParaSetor = {
+
+export type FichaParaSetorMensal = {
+  id: string;
   ativo: boolean;
+  /** Setor para contas: o de hoje, ou o da saída para quem saiu. */
   setor: string;
-  chaveSetor: string;
+  dataAdmissao: Date | null;
+  dataAdmissaoNoQuadro?: Date | null;
   dataDesligamento: Date | null;
-  saidaPorTransferencia: boolean;
+  entradaPorTransferencia?: boolean;
+  saidaPorTransferencia?: boolean;
 };
 
-export type BarraDoSetor = { chave: string; setor: string; ativos: number; desligamentosNoAno: number };
+/** Uma troca de setor registrada em Movimentações. */
+export type TrocaDeSetor = { colaboradorId: string; data: Date; setorAnterior: string };
 
-export function quadroPorSetor(fichas: FichaParaSetor[], ano: number): BarraDoSetor[] {
-  const grupos = new Map<string, { nomes: Map<string, number>; ativos: number; desligamentosNoAno: number }>();
-  for (const f of fichas) {
-    const saiuNoAno =
-      !f.ativo && !f.saidaPorTransferencia && f.dataDesligamento !== null && f.dataDesligamento.getUTCFullYear() === ano;
-    if (!f.ativo && !saiuNoAno) continue;
-    const g = grupos.get(f.chaveSetor) ?? { nomes: new Map(), ativos: 0, desligamentosNoAno: 0 };
-    g.nomes.set(f.setor, (g.nomes.get(f.setor) ?? 0) + 1);
-    if (f.ativo) g.ativos++;
-    else g.desligamentosNoAno++;
-    grupos.set(f.chaveSetor, g);
+export type SetorMesAMes = {
+  chave: string;
+  setor: string;
+  /** Quadro hoje. */
+  ativos: number;
+  /** Quadro de hoje menos o do fim do primeiro mês da série. */
+  variacao: number;
+  serie: MesDaComparacao[];
+};
+
+const SEM_SETOR = "__sem_setor__";
+const chaveDoNome = (nome: string) =>
+  !nome.trim() || ehSetorSemSetor(nome) ? SEM_SETOR : nome.trim().toLowerCase().replace(/\s+/g, " ");
+
+export function funcionariosMesAMesPorSetor(
+  fichas: FichaParaSetorMensal[],
+  trocas: TrocaDeSetor[],
+  hoje: Date,
+  meses = 12,
+): SetorMesAMes[] {
+  const trocasDe = new Map<string, TrocaDeSetor[]>();
+  for (const t of trocas) {
+    if (t.data > hoje) continue;
+    const lista = trocasDe.get(t.colaboradorId) ?? [];
+    lista.push(t);
+    trocasDe.set(t.colaboradorId, lista);
   }
+  for (const lista of trocasDe.values()) lista.sort((a, b) => a.data.getTime() - b.data.getTime());
+  // Setor no dia `d`: o "anterior" da primeira troca DEPOIS de `d`; sem troca depois, o de hoje.
+  const setorEm = (f: FichaParaSetorMensal, d: Date) => {
+    for (const t of trocasDe.get(f.id) ?? []) if (t.data > d) return t.setorAnterior;
+    return f.setor;
+  };
+  const admissao = (f: FichaParaSetorMensal) => (f.dataAdmissaoNoQuadro === undefined ? f.dataAdmissao : f.dataAdmissaoNoQuadro);
+
+  // Ficha inativa sem data de saída não tem lugar no tempo: fica fora (como no gráfico geral).
+  const validas = fichas.filter((f) => f.ativo || f.dataDesligamento !== null);
+
+  const mesesDaSerie: { rotulo: string; ano: number; mes: number; fim: Date; atual: boolean }[] = [];
+  for (let i = meses - 1; i >= 0; i--) {
+    const ref = somarMesesUTC(hoje, -i);
+    const ano = ref.getUTCFullYear();
+    const mes = ref.getUTCMonth();
+    mesesDaSerie.push({
+      rotulo: `${String(mes + 1).padStart(2, "0")}/${ano}`,
+      ano,
+      mes,
+      fim: i === 0 ? hoje : new Date(Date.UTC(ano, mes + 1, 0)),
+      atual: i === 0,
+    });
+  }
+  const indiceDoMes = (d: Date | null) =>
+    d === null ? -1 : mesesDaSerie.findIndex((m) => m.ano === d.getUTCFullYear() && m.mes === d.getUTCMonth());
+
+  const grupos = new Map<string, { nomes: Map<string, number>; serie: MesDaComparacao[] }>();
+  const grupo = (nome: string) => {
+    const chave = chaveDoNome(nome);
+    let g = grupos.get(chave);
+    if (!g) {
+      g = { nomes: new Map(), serie: mesesDaSerie.map((m) => ({ mes: m.rotulo, admissoes: 0, desligamentos: 0, quadro: 0 })) };
+      grupos.set(chave, g);
+    }
+    g.nomes.set(nome.trim(), (g.nomes.get(nome.trim()) ?? 0) + 1);
+    return g;
+  };
+
+  for (const f of validas) {
+    const entrada = admissao(f);
+    mesesDaSerie.forEach((m, i) => {
+      const noQuadro = m.atual
+        ? f.ativo
+        : (entrada === null || entrada <= m.fim) && (f.dataDesligamento === null || f.dataDesligamento > m.fim);
+      if (noQuadro) grupo(setorEm(f, m.fim)).serie[i].quadro++;
+    });
+    const iEntrada = indiceDoMes(entrada);
+    if (iEntrada >= 0 && !f.entradaPorTransferencia && entrada) grupo(setorEm(f, entrada)).serie[iEntrada].admissoes++;
+    const iSaida = indiceDoMes(f.dataDesligamento);
+    if (iSaida >= 0 && !f.ativo && !f.saidaPorTransferencia) grupo(f.setor).serie[iSaida].desligamentos++;
+  }
+
   return [...grupos.entries()]
-    .map(([chave, g]) => ({
-      chave,
-      // Nome exibido: a grafia mais usada no grupo de CNPJs.
-      setor: [...g.nomes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))[0][0],
-      ativos: g.ativos,
-      desligamentosNoAno: g.desligamentosNoAno,
-    }))
-    .sort((a, b) => b.ativos - a.ativos || b.desligamentosNoAno - a.desligamentosNoAno || a.setor.localeCompare(b.setor, "pt-BR"));
+    .map(([chave, g]) => {
+      const ultimo = g.serie[g.serie.length - 1]?.quadro ?? 0;
+      return {
+        chave,
+        setor:
+          chave === SEM_SETOR
+            ? "Sem setor definido"
+            : [...g.nomes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))[0][0],
+        ativos: ultimo,
+        variacao: ultimo - (g.serie[0]?.quadro ?? 0),
+        serie: g.serie,
+      };
+    })
+    .filter((s) => s.serie.some((m) => m.quadro > 0 || m.admissoes > 0 || m.desligamentos > 0))
+    .sort(
+      (a, b) =>
+        Number(a.chave === SEM_SETOR) - Number(b.chave === SEM_SETOR) ||
+        b.ativos - a.ativos ||
+        a.setor.localeCompare(b.setor, "pt-BR"),
+    );
 }

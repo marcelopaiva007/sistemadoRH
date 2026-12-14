@@ -4,13 +4,13 @@
  */
 import { Bar, BarChart, Cell, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { MesDaComparacao } from "@/lib/desligamentos/analises";
-import type { BarraDoSetor, PontoDaFolha } from "@/lib/dashboard-geral";
+import type { PontoDaFolha } from "@/lib/dashboard-geral";
 
 const COR = {
-  quadro: "var(--primary)",
+  quadro: "var(--chart-1)",
   admissoes: "var(--chart-3)",
   desligamentos: "var(--destructive)",
-  folha: "var(--chart-1)",
+  folha: "var(--chart-3)",
   folhaIncerta: "var(--muted)",
 } as const;
 
@@ -78,21 +78,3 @@ export function GraficoFolha({ serie }: { serie: PontoDaFolha[] }) {
   );
 }
 
-export function GraficoPorSetor({ serie, ano }: { serie: BarraDoSetor[]; ano: number }) {
-  // Barras deitadas: nome de setor é comprido e a lista cresce para baixo.
-  const altura = Math.max(160, serie.length * 34 + 48);
-  return (
-    <div style={{ height: altura }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={serie} layout="vertical" margin={{ left: 8, right: 16 }} barCategoryGap={6}>
-          <XAxis type="number" allowDecimals={false} tick={eixoTick} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="setor" width={150} tick={eixoTick} tickLine={false} axisLine={false} interval={0} />
-          <Tooltip contentStyle={estiloTooltip} cursor={{ fill: "var(--muted)", opacity: 0.4 }} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="ativos" name="Ativos hoje" fill={COR.quadro} />
-          <Bar dataKey="desligamentosNoAno" name={`Desligamentos ${ano}`} fill={COR.desligamentos} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
