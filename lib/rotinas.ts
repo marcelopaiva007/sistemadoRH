@@ -24,6 +24,8 @@ export type Rotina = {
    * disto sem chamada nenhuma = rotina parada. null = sem agendamento.
    */
   esperaNoMaximoHoras: number | null;
+  /** Agendada FORA da Vercel (ex.: GitHub Actions) — a tela não a trata como parada. */
+  agendaExterna?: string;
 };
 
 // "A cada 15 min, 07h–19h" é o desenho dos crons de comunicação: a rota é
@@ -132,10 +134,13 @@ export const ROTINAS = {
   "backup-db": {
     rotulo: "Backup do banco",
     oQueFaz: "Gera a cópia do banco e guarda no Backblaze.",
-    // A rota existe, mas não está no vercel.json (achado de 13/12/2026): sem
-    // agendamento, ela não roda. Fica no catálogo para a tela mostrar isso.
-    quando: "Sem agendamento no vercel.json",
+    // A rota chama o programa pg_dump, que não existe nas funções da Vercel —
+    // por isso nunca esteve no vercel.json (achado de 13/12/2026). Desde a
+    // v1.226.1 o backup roda pelo GitHub Actions (.github/workflows/backup-banco.yml),
+    // e o resultado fica no histórico de execuções do GitHub, não aqui.
+    quando: "Todo dia, 06h00, pelo GitHub Actions",
     esperaNoMaximoHoras: null,
+    agendaExterna: "GitHub Actions — workflow \"Backup diário do banco\"",
   },
 } as const satisfies Record<string, Rotina>;
 
@@ -183,22 +188,23 @@ export function mensagemDeErro(corpo: unknown): string | null {
   return typeof m === "string" ? m.slice(0, 300) : null;
 }
 
-export type SaudeDaRotina = "EM_DIA" | "PARADA" | "COM_ERRO" | "SEM_AGENDA" | "SEM_REGISTRO";
+export type SaudeDaRotina = "EM_DIA" | "PARADA" | "COM_ERRO" | "SEM_AGENDA" | "EXTERNA" | "SEM_REGISTRO";
 
 /**
  * Como a tela mostra a rotina:
  * - SEM_AGENDA: não está no vercel.json (não roda);
+ * - EXTERNA: roda fora da Vercel (GitHub Actions) — acompanhada lá;
  * - SEM_REGISTRO: o registro ainda não viu chamada nenhuma (acabou de entrar);
  * - PARADA: passou do intervalo máximo sem ser chamada;
  * - COM_ERRO: a última execução de verdade terminou em erro;
  * - EM_DIA: o resto.
  */
 export function saudeDaRotina(
-  rotina: Pick<Rotina, "esperaNoMaximoHoras">,
+  rotina: Pick<Rotina, "esperaNoMaximoHoras" | "agendaExterna">,
   estado: { ultimaChamadaEm: Date; ultimaSituacao: string | null } | null,
   agora: Date,
 ): SaudeDaRotina {
-  if (rotina.esperaNoMaximoHoras === null) return "SEM_AGENDA";
+  if (rotina.esperaNoMaximoHoras === null) return rotina.agendaExterna ? "EXTERNA" : "SEM_AGENDA";
   if (!estado) return "SEM_REGISTRO";
   if (agora.getTime() - estado.ultimaChamadaEm.getTime() > rotina.esperaNoMaximoHoras * 3600 * 1000) return "PARADA";
   if (estado.ultimaSituacao === "ERRO") return "COM_ERRO";

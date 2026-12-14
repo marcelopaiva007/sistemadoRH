@@ -1,7 +1,7 @@
 // Catálogo das rotinas automáticas (lib/rotinas.ts) — sem banco.
 //
 //   npx tsx scripts/test-rotinas.ts
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { CHAVES_ROTINAS, ROTINAS, caminhoDaRotina, classificarResposta, mensagemDeErro, resumirCorpo, saudeDaRotina } from "../lib/rotinas";
 
 let falhas = 0;
@@ -40,7 +40,9 @@ console.log("\nSaúde da rotina\n");
 const agora = new Date(Date.UTC(2026, 11, 13, 15));
 const h = (n: number) => new Date(agora.getTime() - n * 3600 * 1000);
 const de15 = ROTINAS["alertas-rh"];
-ok(saudeDaRotina(ROTINAS["backup-db"], null, agora) === "SEM_AGENDA", "sem agendamento no vercel.json = SEM_AGENDA");
+ok(saudeDaRotina({ esperaNoMaximoHoras: null }, null, agora) === "SEM_AGENDA", "sem agendamento no vercel.json = SEM_AGENDA");
+ok(saudeDaRotina(ROTINAS["backup-db"], null, agora) === "EXTERNA", "backup roda pelo GitHub Actions = EXTERNA, não conta como problema");
+ok(existsSync(".github/workflows/backup-banco.yml") && readFileSync(".github/workflows/backup-banco.yml", "utf8").includes('cron: "0 9 * * *"'), "o workflow do backup existe e roda às 06h de Brasília");
 ok(saudeDaRotina(de15, null, agora) === "SEM_REGISTRO", "nunca chamada = aguardando a 1ª chamada");
 ok(saudeDaRotina(de15, { ultimaChamadaEm: h(11), ultimaSituacao: "OK" }, agora) === "EM_DIA", "11h sem chamada à noite é normal (de 15 em 15 min, 07h–19h45)");
 ok(saudeDaRotina(de15, { ultimaChamadaEm: h(13), ultimaSituacao: "OK" }, agora) === "PARADA", "13h sem chamada = PARADA");

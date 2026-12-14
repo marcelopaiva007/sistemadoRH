@@ -1,0 +1,74 @@
+# Backup diário do banco (v1.226.1, decisão do CEO em 14/12/2026).
+#
+# Por que aqui e não na Vercel: a rota app/api/cron/backup-db chama o programa
+# `pg_dump`, que não existe no ambiente das funções da Vercel — por isso ela
+# estava fora do vercel.json e o backup não rodava. O runner do GitHub tem
+# apt, então instala o pg_dump e manda o arquivo para o mesmo bucket do
+# Backblaze que a rota usava (db/AAAA-MM-DD.sql.gz).
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   BACKUP_DATABASE_URL  — URL direta do Neon (a "unpooled"), com senha
+#   B2_KEY_ID            — o mesmo das variáveis da Vercel
+#   B2_APPLICATION_KEY   — idem
+#   B2_BUCKET            — nome do bucket (ex.: sistema-lm-rh)
+# Sem eles, o job falha logo no 1º passo dizendo qual falta — e o GitHub avisa
+# o dono do repositório por e-mail, que é o que se quer de um backup parado.
+name: Backup diário do banco
+
+on:
+  schedule:
+    - cron: "0 9 * * *" # 06:00 em Brasília (UTC−3)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-banco
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      B2_APPLICATION_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+      B2_BUCKET: ${{ secrets.B2_BUCKET }}
+    steps:
+      - name: Conferir os segredos
+        run: |
+          faltam=""
+          [ -n "$DATABASE_URL" ] || faltam="$faltam BACKUP_DATABASE_URL"
+          [ -n "$B2_APPLICATION_KEY_ID" ] || faltam="$faltam B2_KEY_ID"
+          [ -n "$B2_APPLICATION_KEY" ] || faltam="$faltam B2_APPLICATION_KEY"
+          [ -n "$B2_BUCKET" ] || faltam="$faltam B2_BUCKET"
+          if [ -n "$faltam" ]; then
+            echo "::error::Backup sem configuração. Faltam os segredos do repositório:$faltam"
+            exit 1
+          fi
+
+      # pg_dump precisa ser da mesma versão do servidor ou mais nova: o 18
+      # copia bancos 18 e anteriores.
+      - name: Instalar o pg_dump
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-18
+          /usr/lib/postgresql/18/bin/pg_dump --version
+
+      - name: Gerar a cópia do banco
+        run: |
+          set -o pipefail
+          /usr/lib/postgresql/18/bin/pg_dump --no-owner --no-acl --clean --if-exists "$DATABASE_URL" | gzip -9 > backup.sql.gz
+          tamanho=$(stat -c %s backup.sql.gz)
+          echo "Cópia gerada: $tamanho bytes"
+          # Uma cópia vazia ou minúscula é falha disfarçada de sucesso.
+          [ "$tamanho" -gt 10000 ] || { echo "::error::Cópia pequena demais ($tamanho bytes)"; exit 1; }
+
+      - name: Enviar ao Backblaze B2
+        run: |
+          python3 -m pip install --quiet "b2==5.0.4"
+          b2 file upload --no-progress "$B2_BUCKET" backup.sql.gz "db/$(date -u +%F).sql.gz"

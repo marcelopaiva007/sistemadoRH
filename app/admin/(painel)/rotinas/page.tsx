@@ -2,7 +2,7 @@ import { requireAreaAdmin } from "@/lib/grupo-guard";
 import { prisma } from "@/lib/prisma";
 import { formatarDataHoraBrasilia } from "@/lib/email";
 import { CHAVES_ROTINAS, ROTINAS, saudeDaRotina, type ChaveRotina, type SaudeDaRotina } from "@/lib/rotinas";
-import { AlertTriangle, CheckCircle2, Clock, PauseCircle, Timer, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, PauseCircle, Timer, XCircle } from "lucide-react";
 
 // Rotinas automáticas (v1.226.0) — 1ª etapa do agendador único (lib/rotinas.ts).
 // Mostra, para cada rotina do vercel.json, quando foi chamada, como terminou
@@ -21,6 +21,7 @@ const SAUDE: Record<SaudeDaRotina, { rotulo: string; classe: string; Icone: type
   COM_ERRO: { rotulo: "Última com erro", classe: "border-red-200 bg-red-50 text-red-800", Icone: XCircle },
   PARADA: { rotulo: "Parada", classe: "border-red-200 bg-red-50 text-red-800", Icone: AlertTriangle },
   SEM_AGENDA: { rotulo: "Sem agendamento", classe: "border-amber-200 bg-amber-50 text-amber-800", Icone: PauseCircle },
+  EXTERNA: { rotulo: "Fora da Vercel", classe: "border-slate-200 bg-slate-50 text-slate-700", Icone: ExternalLink },
   SEM_REGISTRO: { rotulo: "Aguardando 1ª chamada", classe: "border-slate-200 bg-slate-50 text-slate-700", Icone: Clock },
 };
 
@@ -132,6 +133,9 @@ export default async function RotinasPage() {
                   <td className="px-4 py-3">
                     <div className="font-medium text-slate-900">{l.rotina.rotulo}</div>
                     <div className="max-w-80 text-xs text-slate-500">{l.rotina.oQueFaz}</div>
+                    {"agendaExterna" in l.rotina && (
+                      <div className="max-w-80 text-xs text-slate-400">Acompanhe em: {l.rotina.agendaExterna}</div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-600">{l.rotina.quando}</td>
                   <td className="px-4 py-3">
