@@ -1,6 +1,5 @@
 "use server";
 
-import crypto from "node:crypto";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,9 +7,15 @@ import { prisma } from "@/lib/prisma";
 import { marcaDaEmpresa } from "@/lib/escopo-marca";
 import { empresasVisiveis, requireEmpresaAccess, requireRHAccess } from "@/lib/rh-auth-guard";
 import { executarGestaoCiclo } from "@/lib/pesquisa-ciclo";
-import { enviarUmConvite, enviosRestantesHoje, LIMITE_DIARIO_ENVIOS } from "@/lib/convites";
+import {
+  criarConvitesFaltantes,
+  enviarUmConvite,
+  enviosRestantesHoje,
+  LIMITE_DIARIO_ENVIOS,
+  rodadaEnvioAutomatico,
+} from "@/lib/convites";
 import { vinculoTelegramQuebrado, MSG_AGUARDANDO_NOVO_VINCULO } from "@/lib/pesquisa-numeros";
-import { filtrarElegiveisPorVinculo, invalidarConvitesDeDesligados } from "@/lib/pesquisa-vinculo";
+import { invalidarConvitesDeDesligados } from "@/lib/pesquisa-vinculo";
 import { valoresValidosDoCatalogo } from "@/lib/catalogos";
 import {
   PERGUNTAS_NR01,
@@ -231,7 +236,7 @@ export async function alterarStatusPesquisa(
   empresaId: string,
   id: string,
   novoStatus: (typeof STATUSES)[number]
-): Promise<ActionResult> {
+): Promise<ResultadoComMensagem> {
   await requireEmpresaAccess(empresaId);
   if (!STATUSES.includes(novoStatus)) return { ok: false, error: "Status inválido." };
 
@@ -254,6 +259,37 @@ export async function alterarStatusPesquisa(
     },
   });
 
+  // Ativou → convites saem sozinhos (pedido do Marcelo, 14/12/2026): gera o
+  // que falta e já dispara a primeira leva, com as mesmas regras do cron
+  // diário (Telegram sem limite, e-mail dentro do teto do dia). Quem não
+  // couber hoje fica PENDING e o cron enviar-convites completa nos dias
+  // seguintes. Falha aqui não desfaz a ativação: a pesquisa já está no ar e o
+  // RH ainda tem os botões da aba Convites.
+  let avisoConvites: string | undefined;
+  if (novoStatus === "ACTIVE") {
+    try {
+      const gerados = await criarConvitesFaltantes(pesquisa);
+      if (gerados > 0) {
+        await registrarAuditoria({
+          empresaId,
+          acao: "CRIAR",
+          entidade: "SurveyToken",
+          entidadeId: id,
+          resumo: `${gerados} convite(s) gerado(s) automaticamente ao ativar a pesquisa "${pesquisa.titulo}".`,
+        });
+      }
+      const envio = await rodadaEnvioAutomatico(id);
+      avisoConvites =
+        `Pesquisa ativada: ${gerados} convite(s) gerado(s) e ${envio.totalEnviados} enviado(s) agora.` +
+        (envio.totalFalhas > 0 ? ` ${envio.totalFalhas} falha(s) — veja a aba Convites.` : "") +
+        " O que não coube no limite de hoje sai nos próximos dias.";
+    } catch (e) {
+      console.error("ativação de pesquisa — envio de convites:", e);
+      avisoConvites =
+        "Pesquisa ativada, mas o envio automático dos convites falhou. Use \"Gerar convites\" e \"Enviar pendentes\" na aba Convites.";
+    }
+  }
+
   // Última vez que o resultado NR-01 pode mudar — grava o cache que
   // /relatorios vai ler daqui em diante em vez de recalcular.
   if (novoStatus === "FINISHED" && pesquisa.modelo === "NR01") {
@@ -262,8 +298,9 @@ export async function alterarStatusPesquisa(
 
   revalidatePath(`/rh/${empresaId}/pesquisas`);
   revalidatePath(`/rh/${empresaId}/pesquisas/${id}`);
+  revalidatePath(`/rh/${empresaId}/pesquisas/${id}/convites`);
   revalidatePath(`/rh/${empresaId}/relatorios`);
-  return { ok: true };
+  return { ok: true, message: avisoConvites };
 }
 
 const opcaoSchema = z.object({
@@ -360,25 +397,10 @@ export async function gerarConvites(empresaId: string, pesquisaId: string): Prom
   // faltava para a pesquisa ser da marca de fato: ela já aparecia para os
   // cinco CNPJs da LM Telecom, mas o convite só saía para quem estava no
   // CNPJ de criação — os outros quatro viam a pesquisa e nunca a recebiam.
-  //
-  // Vínculo ativo (RD-001): elegibilidade lida do catálogo por tipo de
-  // pesquisa (lib/pesquisas-catalogo.ts) — quem está com INSS/licença-
-  // maternidade/suspensão vigente nunca entra, mesmo com o cadastro ativo.
-  const colaboradores = await filtrarElegiveisPorVinculo(prisma, pesquisa.marcaId, pesquisa.modelo);
-
-  // `skipDuplicates` sobre a unique [pesquisaId, colaboradorId] é o que torna
-  // este botão seguro de clicar de novo: quem já tem convite não ganha outro,
-  // quem foi EXCLUIDO não volta, e quem entrou depois da geração inicial entra
-  // agora. É assim que a lista acompanha a base — sem ele, gerar de novo
-  // duplicaria os 200 convites já enviados.
-  const { count } = await prisma.surveyToken.createMany({
-    data: colaboradores.map((c) => ({
-      pesquisaId,
-      colaboradorId: c.id,
-      token: crypto.randomBytes(24).toString("base64url"),
-    })),
-    skipDuplicates: true,
-  });
+  // Elegibilidade por vínculo (RD-001) e o `skipDuplicates` que torna o botão
+  // seguro de clicar de novo moram em criarConvitesFaltantes (lib/convites.ts),
+  // que a ativação da pesquisa também usa.
+  const count = await criarConvitesFaltantes(pesquisa);
 
   if (count > 0) {
     await registrarAuditoria({

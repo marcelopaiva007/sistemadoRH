@@ -302,13 +302,15 @@ export function ConvitesView({
         <CardContent className="space-y-3">
           {pesquisa.status !== "ACTIVE" && (
             <p className="text-sm text-muted-foreground">
-              Ative a pesquisa para gerar e enviar convites.
+              Ao ativar a pesquisa, os convites são gerados e enviados automaticamente.
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Envio automático: todo dia às 10h o sistema envia até {LIMITE_DIARIO_ENVIOS} convites
-            pendentes, completando setor por setor, e marca aqui o canal e a data de cada envio. O
-            botão acima envia agora, dentro do mesmo limite diário.
+            Envio automático: ao ativar a pesquisa, o sistema gera os convites e já envia a primeira
+            leva; depois, todo dia, envia até {LIMITE_DIARIO_ENVIOS} convites pendentes por e-mail
+            (Telegram sem limite), completando setor por setor, e marca aqui o canal e a data de cada
+            envio. Quem não responder recebe o convite de novo a cada 4 dias enquanto a pesquisa
+            estiver ativa. O botão acima envia agora, dentro do mesmo limite diário.
           </p>
 
           <div className="flex flex-wrap items-center gap-2">

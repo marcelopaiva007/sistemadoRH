@@ -13,11 +13,12 @@
 // O teto em si não mora mais aqui: quem conta e recusa é lib/email.ts, o único
 // ponto por onde todo envio passa. O orçamento consultado abaixo serve para
 // dimensionar o lote antes de começar; a garantia dura é a de lá.
+import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { sendTelegramMessage } from "@/lib/telegram";
 import { sendEmail, orcamentoRestanteHoje, inicioDoDiaSaoPaulo } from "@/lib/email";
 import { LIMITE_DIARIO_ENVIOS } from "@/lib/constants-rh";
-import { idsComAfastamentoVigente } from "@/lib/pesquisa-vinculo";
+import { idsComAfastamentoVigente, filtrarElegiveisPorVinculo } from "@/lib/pesquisa-vinculo";
 import { emailLiberadoNoLembrete } from "@/lib/canal-lembretes";
 
 export { LIMITE_DIARIO_ENVIOS, inicioDoDiaSaoPaulo };
@@ -43,6 +44,30 @@ export type TokenParaEnvio = {
 export async function enviosRestantesHoje(): Promise<number> {
   // Limite só conta para e-mail. Telegram não tem limite.
   return orcamentoRestanteHoje();
+}
+
+/**
+ * Cria os convites que faltam numa pesquisa: um por colaborador elegível da
+ * MARCA (vínculo ativo, RD-001). `skipDuplicates` sobre a unique
+ * [pesquisaId, colaboradorId] torna a chamada segura de repetir — quem já tem
+ * convite não ganha outro e quem foi EXCLUIDO não volta. Usada pelo botão
+ * "Gerar convites" e pela ativação da pesquisa (14/12/2026).
+ */
+export async function criarConvitesFaltantes(pesquisa: {
+  id: string;
+  marcaId: string;
+  modelo: string;
+}): Promise<number> {
+  const colaboradores = await filtrarElegiveisPorVinculo(prisma, pesquisa.marcaId, pesquisa.modelo);
+  const { count } = await prisma.surveyToken.createMany({
+    data: colaboradores.map((c) => ({
+      pesquisaId: pesquisa.id,
+      colaboradorId: c.id,
+      token: crypto.randomBytes(24).toString("base64url"),
+    })),
+    skipDuplicates: true,
+  });
+  return count;
 }
 
 export type ResultadoConvite =
@@ -134,7 +159,12 @@ export type ResumoEnvioAutomatico = {
 //
 // Convites FAILED não são retentados automaticamente (ficam para revisão/reenvio
 // manual na tela), para uma falha permanente não consumir o orçamento todo dia.
-export async function rodadaEnvioAutomatico(): Promise<{
+//
+// `apenas` restringe a rodada a uma pesquisa — é o envio imediato disparado
+// quando o RH ativa a pesquisa (alterarStatusPesquisa). Mesmas regras e mesmo
+// teto diário do cron; o que não couber hoje fica PENDING e sai nas rodadas
+// diárias seguintes.
+export async function rodadaEnvioAutomatico(apenas?: string): Promise<{
   orcamentoInicial: number;
   totalEnviados: number;
   totalFalhas: number;
@@ -150,7 +180,7 @@ export async function rodadaEnvioAutomatico(): Promise<{
   const resumo: ResumoEnvioAutomatico[] = [];
 
   const pesquisasAtivas = await prisma.pesquisa.findMany({
-    where: { status: "ACTIVE", tokens: { some: { status: "PENDING" } } },
+    where: { status: "ACTIVE", tokens: { some: { status: "PENDING" } }, ...(apenas ? { id: apenas } : {}) },
     orderBy: { createdAt: "asc" },
     select: { id: true, titulo: true, anonima: true, empresa: { select: { nome: true } } },
   });

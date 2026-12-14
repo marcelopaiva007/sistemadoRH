@@ -43,13 +43,13 @@ export const ROTINAS = {
   },
   "enviar-convites": {
     rotulo: "Convites de pesquisa",
-    oQueFaz: "Envia os convites das pesquisas abertas, respeitando o limite diário de e-mail.",
+    oQueFaz: "Envia os convites pendentes das pesquisas ativas (a primeira leva sai na ativação), respeitando o limite diário de e-mail.",
     quando: A_CADA_15_MIN,
     esperaNoMaximoHoras: 12,
   },
   "lembrete-pesquisa": {
     rotulo: "Lembrete de pesquisa",
-    oQueFaz: "Lembra quem ainda não respondeu a pesquisa aberta.",
+    oQueFaz: "Reenvia o convite a cada 4 dias para quem ainda não respondeu a pesquisa ativa.",
     quando: A_CADA_15_MIN,
     esperaNoMaximoHoras: 12,
   },
