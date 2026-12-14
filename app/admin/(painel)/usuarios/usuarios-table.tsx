@@ -821,7 +821,7 @@ function UsuarioForm({
                   className="size-4"
                 />
                 {pf.nome}
-                {pf.sistema && <span className="text-[11px] text-muted-foreground">(padrão)</span>}
+                {pf.sistema && <span className="text-xs text-muted-foreground">(padrão)</span>}
               </label>
             ))}
             {perfis.length === 0 && (
@@ -1952,14 +1952,14 @@ const DICA_SEM_EFEITO =
   "vínculo antigo: para Diretoria e Administrativo não muda o que a pessoa vê. Quem limita as marcas é o admin, nos botões de marca da linha.";
 
 function AvisoForaDoGrupo() {
-  return <span className="text-[11px] font-medium text-muted-foreground">fora do cliente</span>;
+  return <span className="text-xs font-medium text-muted-foreground">fora do cliente</span>;
 }
 
 function SeloPendencia({ pendencia, rotulo }: { pendencia: Pendencia; rotulo?: string }) {
   return (
     <span
       title={PENDENCIA_DICA[pendencia]}
-      className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+      className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200"
     >
       {rotulo ?? PENDENCIA_ROTULO[pendencia]}
     </span>
@@ -2210,12 +2210,12 @@ function MarcasNaLinha({ usuario, painel }: { usuario: Usuario; painel: PainelAd
         ) : (
           ehDirecao &&
           marcasDoGrupo.length > 1 &&
-          todasLigadas && <span className="text-[11px] text-muted-foreground">vê todas</span>
+          todasLigadas && <span className="text-xs text-muted-foreground">vê todas</span>
         )}
       </div>
       {!ehDirecao && cnpjs.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-[11px] text-muted-foreground">+ CNPJ:</span>
+          <span className="text-xs text-muted-foreground">+ CNPJ:</span>
           {cnpjs.map((v) => (
             <Badge
               key={v.empresaId}
@@ -2229,7 +2229,7 @@ function MarcasNaLinha({ usuario, painel }: { usuario: Usuario; painel: PainelAd
         </div>
       )}
       {foraDoGrupo.length > 0 && (
-        <p className="text-[11px] text-muted-foreground" title={DICA_FORA_DO_GRUPO}>
+        <p className="text-xs text-muted-foreground" title={DICA_FORA_DO_GRUPO}>
           <span className="line-through">{foraDoGrupo.join(", ")}</span> — fora do cliente, sem efeito
         </p>
       )}

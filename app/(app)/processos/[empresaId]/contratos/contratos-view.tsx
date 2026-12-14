@@ -97,7 +97,7 @@ const NOVA_CONTRAPARTE = "__nova__";
 // trocar por `bg-card`, como faz o Input do sistema, apagaria essa diferença
 // justamente aqui, onde o formulário inteiro mora dentro de um cartão.
 const CAMPO = "w-full border border-input bg-background px-2.5 py-1.5 text-sm";
-const SECAO = "sm:col-span-2 lg:col-span-4 pt-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
+const SECAO = "sm:col-span-2 lg:col-span-4 pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
 
 const MESES = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -131,7 +131,7 @@ function PrazoRestante({ dias, limite }: { dias: number | null; limite: number }
   return (
     <span
       className={cn(
-        "mt-0.5 flex items-center gap-1 text-[11px]",
+        "mt-0.5 flex items-center gap-1 text-xs",
         vencido ? "font-semibold text-destructive" : "font-medium",
       )}
     >
@@ -565,7 +565,7 @@ export function ContratosView({
             <CardTitle className="text-base">Aplicar reajuste — {reajuste.numero}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <p className="text-[11px] text-muted-foreground sm:col-span-2 lg:col-span-4">
+            <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
               Registrar aqui fecha a pendência e reagenda o próximo reajuste a partir desta data. Sem
               isso, o alerta deste contrato ficaria vencido para sempre.
             </p>
@@ -587,7 +587,7 @@ export function ContratosView({
                 onChange={(e) => setReajuste({ ...reajuste, valor: e.target.value })}
                 className={CAMPO}
               />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Em branco mantém o valor atual.
               </span>
             </label>
@@ -617,12 +617,12 @@ export function ContratosView({
                 ))}
               </select>
               {form.id && (
-                <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                <span className="mt-0.5 block text-xs text-muted-foreground/80">
                   Dá para corrigir: contrato não se apaga, então o CNPJ errado precisa ter conserto.
                 </span>
               )}
               {semCnpj.length > 0 && (
-                <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                <span className="mt-0.5 block text-xs text-muted-foreground/80">
                   Fora da lista por não ter CNPJ cadastrado:{" "}
                   {semCnpj.map((e) => e.nome).join(", ")}. Quem assina contrato precisa de CNPJ —
                   complete em Cadastros › Empresas (é preciso ser administrador).
@@ -655,7 +655,7 @@ export function ContratosView({
                 ))}
                 <option value={NOVA_CONTRAPARTE}>+ Cadastrar nova contraparte…</option>
               </select>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 É do grupo inteiro: o mesmo fornecedor ou locador serve a todos os CNPJs, sem
                 recadastrar. Para completar endereço e observações,{" "}
                 <Link
@@ -669,7 +669,7 @@ export function ContratosView({
             </label>
             {contraparteNova && (
               <div className="grid gap-3 rounded-md border border-border bg-muted/30 p-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-4">
-                <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2 lg:col-span-4">
+                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2 lg:col-span-4">
                   Nova contraparte
                 </p>
                 <label className="text-xs text-muted-foreground">
@@ -727,7 +727,7 @@ export function ContratosView({
                     }
                     className={CAMPO}
                   />
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                  <span className="mt-0.5 block text-xs text-muted-foreground/80">
                     É para cá que vai o aviso de não-renovação. Endereço errado aqui é prazo
                     cumprido que não vale.
                   </span>
@@ -800,13 +800,13 @@ export function ContratosView({
                   <option key={g.id} value={g.id}>{g.nome}</option>
                 ))}
               </select>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Vira o dono das pendências deste contrato na Central — por isso a lista é de
                 usuários do sistema, não da folha: quem recebe o prazo precisa conseguir entrar e
                 resolver.
               </span>
               {form.gestorLegadoNome && (
-                <span className="mt-0.5 block text-[11px] text-destructive">
+                <span className="mt-0.5 block text-xs text-destructive">
                   O gestor anterior deste contrato ({form.gestorLegadoNome}) era uma ficha de
                   colaborador, não um usuário do sistema — as pendências dele nunca tiveram dono
                   que pudesse resolvê-las. Escolha um usuário acima.
@@ -852,7 +852,7 @@ export function ContratosView({
             <label className="text-xs text-muted-foreground">
               Aviso prévio de não-renovação (dias)
               <input {...campo("avisoPrevioNaoRenovacaoDias")} type="number" min={1} className={CAMPO} />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Copie da cláusula. É daqui que sai a data-limite para dizer que não renova — se ela
                 couber dentro da vigência.
               </span>
@@ -868,7 +868,7 @@ export function ContratosView({
             </label>
             {eLocacao && (
               <>
-                <p className="text-[11px] text-muted-foreground sm:col-span-2 lg:col-span-4">
+                <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
                   A janela da ação renovatória (12 a 6 meses antes do fim) é calculada sozinha a
                   partir da data de fim. Perdida, o direito decai — não se suspende nem se
                   interrompe, nem com negociação em andamento (Lei 8.245/1991, art. 51, §5º).
@@ -915,7 +915,7 @@ export function ContratosView({
             <label className="text-xs text-muted-foreground">
               Periodicidade (meses)
               <input {...campo("periodicidadeReajusteMeses")} type="number" min={12} className={CAMPO} />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Mínimo 12 — abaixo disso a cláusula é nula (Lei 10.192/2001, art. 2º, §1º).
               </span>
             </label>
@@ -964,7 +964,7 @@ export function ContratosView({
                 <label className="text-xs text-muted-foreground">
                   Pontos de fixação ocupados
                   <input {...campo("pontosFixacaoOcupados")} type="number" min={0} className={CAMPO} />
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                  <span className="mt-0.5 block text-xs text-muted-foreground/80">
                     Ocupar mais que o contratado é a origem da cobrança retroativa da distribuidora.
                   </span>
                 </label>
@@ -985,7 +985,7 @@ export function ContratosView({
                 Cancelar
               </Button>
               {contraparteNova !== null && (
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Salve ou cancele a nova contraparte antes de salvar o contrato.
                 </span>
               )}
@@ -1019,7 +1019,7 @@ export function ContratosView({
                           Nenhum contrato cadastrado. Sem contrato cadastrado, nenhum prazo de
                           renovação é cobrado.
                         </span>
-                        <span className="mt-1 block text-[11px]">
+                        <span className="mt-1 block text-xs">
                           Aqui entra o que o grupo CONTRATA — torre, terreno, poste, prefeitura,
                           fornecedor, prestador. Imóvel do grupo alugado a terceiro vive em{" "}
                           <Link
@@ -1088,7 +1088,7 @@ export function ContratosView({
                     {c.dataFimTexto}
                     <PrazoRestante dias={c.diasParaFim} limite={90} />
                     {c.janelaRenovatoriaFimTexto && (
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         renovatória até {c.janelaRenovatoriaFimTexto}
                       </span>
                     )}
@@ -1113,7 +1113,7 @@ export function ContratosView({
                       <span className="text-muted-foreground">—</span>
                     )}
                     {c.renovacaoAutomatica && (
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                         <TriangleAlert className="size-3" />
                         renova sozinho
                       </span>
@@ -1122,7 +1122,7 @@ export function ContratosView({
                   <TableCell className="text-right tabular-nums">
                     {c.valorMensal !== null ? formatarReais(c.valorMensal) : "—"}
                     {c.proximoReajusteTexto && (
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         reajuste em {c.proximoReajusteTexto}
                       </span>
                     )}

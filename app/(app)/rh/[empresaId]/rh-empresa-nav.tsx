@@ -291,7 +291,7 @@ export function RHEmpresaNav({ empresaId }: { empresaId: string }) {
           // sem estar errados.
           <span
             title={`${mensagensAbertas} sem resposta em todas as empresas que você enxerga — o contador de Pendências soma só este CNPJ.`}
-            className="ml-auto shrink-0 bg-primary px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums text-primary-foreground"
+            className="ml-auto shrink-0 bg-primary px-1.5 py-0.5 text-xs leading-none font-bold tabular-nums text-primary-foreground"
           >
             {mensagensAbertas}
           </span>

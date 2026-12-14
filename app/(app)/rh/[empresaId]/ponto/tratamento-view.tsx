@@ -290,7 +290,7 @@ export function TratamentoView({
                   onChange={(e) => setAnexo(e.target.files?.[0] ?? null)}
                   className="mt-1 block w-full text-xs file:mr-2 file:rounded-md file:border file:bg-background file:px-2 file:py-1"
                 />
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   O documento recebido por outro canal (WhatsApp, e-mail, papel). JPG, PNG, WEBP, HEIC ou PDF, até 4 MB.
                   Fica vinculado a este tratamento e não pode ser trocado depois.
                 </p>
@@ -397,14 +397,14 @@ function LinhaTratamento({
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-foreground">{t.colaborador.nome}</span>
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-xs">
             {tipoLabel(t.tipo)}
           </Badge>
           {/* Pedido que chegou do portal/app não é ajuste que o RH abriu — a
               etiqueta separa "fila de pedidos recebidos" de "trabalho próprio",
               que têm conversas diferentes com o colaborador. */}
           {t.origem === "COLABORADOR" && (
-            <Badge className="bg-card text-foreground border-border text-[10px]">
+            <Badge className="bg-card text-foreground border-border text-xs">
               Pedido do colaborador
             </Badge>
           )}
@@ -461,7 +461,7 @@ function LinhaTratamento({
             <span className="flex items-center justify-end gap-1 font-semibold text-success">
               <CheckCircle2 className="h-3.5 w-3.5" /> Aprovado
             </span>
-            <span className="mt-0.5 block text-[10px]">Por: {t.aprovadoPorNome ?? "—"}</span>
+            <span className="mt-0.5 block text-xs">Por: {t.aprovadoPorNome ?? "—"}</span>
           </>
         )}
         {t.status === "REJEITADO" && (
@@ -469,7 +469,7 @@ function LinhaTratamento({
             <span className="flex items-center justify-end gap-1 font-semibold text-destructive">
               <XCircle className="h-3.5 w-3.5" /> Rejeitado
             </span>
-            <span className="mt-0.5 block text-[10px]">Por: {t.aprovadoPorNome ?? "—"}</span>
+            <span className="mt-0.5 block text-xs">Por: {t.aprovadoPorNome ?? "—"}</span>
           </>
         )}
         {t.status === "PENDENTE" && (
@@ -494,7 +494,7 @@ function LinhaTratamento({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 px-2 text-[11px]"
+                    className="h-6 px-2 text-xs"
                     onClick={() => {
                       setPedindoMotivo(false);
                       setMotivoRejeicao("");
@@ -506,7 +506,7 @@ function LinhaTratamento({
                   <Button
                     size="sm"
                     variant="destructive"
-                    className="h-6 px-2 text-[11px]"
+                    className="h-6 px-2 text-xs"
                     disabled={enviando || motivoRejeicao.trim().length < 5}
                     onClick={() => decidir("REJEITADO")}
                   >
@@ -519,7 +519,7 @@ function LinhaTratamento({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-6 px-2 text-[11px]"
+                  className="h-6 px-2 text-xs"
                   disabled={enviando}
                   onClick={() => {
                     setPedindoMotivo(true);
@@ -530,7 +530,7 @@ function LinhaTratamento({
                 </Button>
                 <Button
                   size="sm"
-                  className="h-6 px-2 text-[11px]"
+                  className="h-6 px-2 text-xs"
                   disabled={enviando}
                   onClick={() => decidir("APROVADO")}
                 >
@@ -542,7 +542,7 @@ function LinhaTratamento({
         )}
 
         {/* O erro mora na PRÓPRIA linha decidida. */}
-        {erro && <p className="mt-1 text-right text-[11px] text-destructive">{erro}</p>}
+        {erro && <p className="mt-1 text-right text-xs text-destructive">{erro}</p>}
       </div>
     </div>
   );

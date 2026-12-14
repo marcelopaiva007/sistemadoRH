@@ -106,7 +106,7 @@ export function PainelDirecaoView({
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Delegações</p>
+        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Delegações</p>
         <h1>Painel</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Todas as demandas do grupo, prazo e responsável — o que está em dia e o que está
@@ -204,7 +204,7 @@ export function PainelDirecaoView({
                   >
                     {EMOJI_SEMAFORO[d.semaforo]}{" "}
                     {d.diasParaPrazo < 0 ? `${Math.abs(d.diasParaPrazo)}d` : `${d.diasParaPrazo}d`}
-                    <span className="block text-[10px] font-normal text-muted-foreground">{d.prazoTexto}</span>
+                    <span className="block text-xs font-normal text-muted-foreground">{d.prazoTexto}</span>
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -236,7 +236,7 @@ export function PainelDirecaoView({
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     {d.classificacaoIa && (
                       <span
-                        className="rounded-md bg-card px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+                        className="rounded-md bg-card px-1.5 py-0.5 text-xs font-medium text-foreground"
                         title={
                           d.confiancaIa !== null ? `Confiança: ${Math.round(d.confiancaIa * 100)}%` : undefined
                         }
@@ -245,7 +245,7 @@ export function PainelDirecaoView({
                       </span>
                     )}
                     {d.nivelEscalonamento > 0 && (
-                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                         {d.nivelEscalonamento}ª cobrança
                       </span>
                     )}

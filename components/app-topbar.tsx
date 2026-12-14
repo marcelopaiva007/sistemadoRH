@@ -145,7 +145,7 @@ export function AppTopbar({
           >
             <span
               aria-hidden
-              className="flex size-7 shrink-0 items-center justify-center bg-foreground text-[11px] leading-none font-extrabold text-background"
+              className="flex size-7 shrink-0 items-center justify-center bg-foreground text-xs leading-none font-extrabold text-background"
             >
               {iniciaisDoNome(nome)}
             </span>
@@ -159,7 +159,7 @@ export function AppTopbar({
                   v1.39.1 — é a etiqueta que responde "estou vendo a entrega
                   nova?" sem precisar de clique. O rótulo completo, com o
                   commit, continua no rodapé do menu. */}
-              <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+              <span className="block truncate text-xs leading-tight text-muted-foreground">
                 {ROLE_LABELS[role] ?? "Acesso restrito"}
                 <span className="font-mono"> · {versaoCurta}</span>
               </span>
@@ -201,7 +201,7 @@ export function AppTopbar({
                   <ShieldCheck className="mt-0.5" />
                   <span className="flex min-w-0 flex-col">
                     <span>Gestão FASTMAI</span>
-                    <span className="truncate font-mono text-[11px] text-muted-foreground">{enderecoAdmin}</span>
+                    <span className="truncate font-mono text-xs text-muted-foreground">{enderecoAdmin}</span>
                   </span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -225,7 +225,7 @@ export function AppTopbar({
             {/* A versão responde "estou vendo a entrega nova?" — pergunta sobre
                 a sessão, não sobre o sistema em que se está; por isso mora
                 aqui e não ao lado do logo. */}
-            <div className="px-1.5 py-1 font-mono text-[11px] text-muted-foreground">{versao}</div>
+            <div className="px-1.5 py-1 font-mono text-xs text-muted-foreground">{versao}</div>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

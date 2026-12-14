@@ -717,17 +717,17 @@ export function ContrachequesView({
                         {l.telegramBloqueado ? (
                           <Badge
                             variant="outline"
-                            className="text-[10px] bg-red-50 text-red-700 border-red-200"
+                            className="text-xs bg-red-50 text-red-700 border-red-200"
                             title={l.telegramMotivo ?? "O Telegram recusou a última mensagem"}
                           >
                             Telegram bloqueado
                           </Badge>
                         ) : l.temTelegram ? (
-                          <Badge variant="outline" className="text-[10px] bg-sky-50 text-sky-700 border-sky-200">
+                          <Badge variant="outline" className="text-xs bg-sky-50 text-sky-700 border-sky-200">
                             Telegram ativo
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] text-muted-foreground bg-slate-100">
+                          <Badge variant="outline" className="text-xs text-muted-foreground bg-slate-100">
                             Sem Telegram
                           </Badge>
                         )}
@@ -740,18 +740,18 @@ export function ContrachequesView({
                         {SITUACAO_LABEL[l.situacao]}
                       </Badge>
                       {l.bloqueado && (
-                        <span className="mt-1 flex items-center gap-1 text-[11px] text-red-600 font-medium">
+                        <span className="mt-1 flex items-center gap-1 text-xs text-red-600 font-medium">
                           <Lock className="size-3" /> Bloqueado (5 erros)
                         </span>
                       )}
                       {l.envioErro && l.situacao !== "CONFIRMADO" && (
-                        <span className="mt-1 block text-[11px] text-destructive">{l.envioErro}</span>
+                        <span className="mt-1 block text-xs text-destructive">{l.envioErro}</span>
                       )}
                       {l.invalidacoes && l.invalidacoes.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setHistoricoInvalidacao(l)}
-                          className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
+                          className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
                           title="Ver histórico de assinaturas invalidadas"
                         >
                           <History className="size-3 text-amber-600" />
@@ -897,7 +897,7 @@ export function ContrachequesView({
                     <span className="font-semibold text-slate-800">
                       Registro #{historicoInvalidacao.invalidacoes.length - idx}
                     </span>
-                    <Badge variant="destructive" className="text-[10px] uppercase">
+                    <Badge variant="destructive" className="text-xs uppercase">
                       Invalidado
                     </Badge>
                   </div>
@@ -916,7 +916,7 @@ export function ContrachequesView({
                   {inv.confirmadoIp && (
                     <div className="sm:col-span-2">
                       <span className="text-muted-foreground">IP da confirmação original:</span>{" "}
-                      <span className="font-mono text-[11px] text-slate-800">{inv.confirmadoIp}</span>
+                      <span className="font-mono text-xs text-slate-800">{inv.confirmadoIp}</span>
                     </div>
                   )}
                 </div>
@@ -934,7 +934,7 @@ export function ContrachequesView({
                       href={`/api/rh/${historicoInvalidacao.empresaId}/arquivos/${inv.comprovanteArquivoId}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-medium"
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-medium"
                     >
                       <FileCheck className="size-3.5 text-emerald-600" /> Ver comprovante PDF preservado (invalidado)
                     </a>
@@ -944,7 +944,7 @@ export function ContrachequesView({
                       href={`/api/rh/${historicoInvalidacao.empresaId}/arquivos/${inv.fotoArquivoId}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded border text-slate-700 bg-white hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded border text-slate-700 bg-white hover:bg-slate-50"
                     >
                       <Camera className="size-3.5" /> Ver selfie preservada
                     </a>
@@ -1011,7 +1011,7 @@ export function ContrachequesView({
                 className="text-xs resize-none"
                 disabled={salvandoInvalidacao}
               />
-              <div className="flex justify-between text-[11px] text-muted-foreground">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>{motivoInvalidacao.trim().length}/{TAMANHO_MINIMO_MOTIVO_INVALIDACAO} caracteres mínimos</span>
                 {motivoInvalidacao.trim().length < TAMANHO_MINIMO_MOTIVO_INVALIDACAO && (
                   <span className="text-amber-700">Preencha o motivo com detalhes</span>

@@ -179,12 +179,12 @@ export function DisciplinarCard({
                           {metaTipo?.label ?? o.tipo}
                         </span>
                         {o.diasSuspensao && (
-                          <span className="text-[11px] text-muted-foreground font-medium block">
+                          <span className="text-xs text-muted-foreground font-medium block">
                             {o.diasSuspensao} dia(s) de suspensão
                           </span>
                         )}
                         {o.valorDesconto && (
-                          <span className="text-[11px] text-destructive font-medium block">
+                          <span className="text-xs text-destructive font-medium block">
                             Desconto: R$ {o.valorDesconto.toFixed(2)}
                           </span>
                         )}
@@ -196,7 +196,7 @@ export function DisciplinarCard({
                         {o.motivo}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={st.variant} className="text-[10px]">
+                        <Badge variant={st.variant} className="text-xs">
                           {st.label}
                         </Badge>
                       </TableCell>
@@ -228,7 +228,7 @@ export function DisciplinarCard({
                               Assinar / Recusa
                             </Button>
                           ) : (
-                            <span className="text-[11px] text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                               {o.dataAssinatura ? formatarData(o.dataAssinatura) : "Concluído"}
                             </span>
                           )}

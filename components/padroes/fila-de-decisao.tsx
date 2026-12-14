@@ -146,7 +146,7 @@ function ItemDaFila({ item }: { item: ItemDeDecisao }) {
     <li className="border-b border-border">
       <div className="grid grid-cols-1 items-start gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[120px_1fr_auto]">
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+          <p className="truncate text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">
             {item.etiqueta}
           </p>
           {/* O "há N dias" é calculado no cliente a partir de `desde`: o

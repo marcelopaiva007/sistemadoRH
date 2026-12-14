@@ -75,7 +75,7 @@ export function SubNav({ grupos }: { grupos: { titulo: string; itens: ItemSubNav
         if (itens.length === 0) return null;
         return (
           <div key={grupo.titulo} className="flex flex-col">
-            <p className="pb-1 pl-3 text-[10px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+            <p className="pb-1 pl-3 text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">
               {grupo.titulo}
             </p>
             {itens.map((item) => (

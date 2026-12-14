@@ -380,12 +380,12 @@ export function HistoricoPontoView({
                               href={linkDoMapa(m)!}
                               target="_blank"
                               rel="noreferrer"
-                              className="font-mono text-[10px] text-muted-foreground hover:underline"
+                              className="font-mono text-xs text-muted-foreground hover:underline"
                             >
                               {coordenada}
                             </a>
                             {!m.gpsValido && (
-                              <span className="ml-1 text-[10px] text-destructive">fora da cerca</span>
+                              <span className="ml-1 text-xs text-destructive">fora da cerca</span>
                             )}
                           </>
                         ) : (
@@ -400,7 +400,7 @@ export function HistoricoPontoView({
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" className="text-xs gap-1" onClick={() => setAberta(m)}>
                           {m.alteracoes.length > 0 && (
-                            <span className="rounded bg-primary/10 px-1 text-[10px] text-primary">
+                            <span className="rounded bg-primary/10 px-1 text-xs text-primary">
                               {m.alteracoes.length}
                             </span>
                           )}
@@ -437,7 +437,7 @@ export function HistoricoPontoView({
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{rotulo}</p>
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{rotulo}</p>
       <div className="text-sm break-words">{children}</div>
     </div>
   );
@@ -490,7 +490,7 @@ function DetalheDaMarcacao({
           {/* Foto: a prova de quem bateu. Fica grande de propósito — a
               comparação com a foto de referência é feita a olho. */}
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">
               Foto do momento do registro
             </p>
             {m.origem === "TRATAMENTO" ? (
@@ -596,7 +596,7 @@ function DetalheDaMarcacao({
               )}
             </Campo>
             <Campo rotulo="Hash SHA-256 (integridade)">
-              <span className="font-mono text-[10px] break-all">{m.hashSHA256}</span>
+              <span className="font-mono text-xs break-all">{m.hashSHA256}</span>
             </Campo>
           </div>
 
@@ -615,7 +615,7 @@ function DetalheDaMarcacao({
               continua listado, com o motivo de quem pediu e o de quem recusou,
               lado a lado. */}
           <div className="space-y-2">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
               Histórico de alterações
             </p>
             {m.alteracoes.length === 0 ? (
@@ -665,7 +665,7 @@ function DetalheDaMarcacao({
           {/* Trilha de auditoria (LGPD). Append-only: o sistema grava, nunca
               apaga nem reescreve — ver lib/audit.ts. */}
           <div className="space-y-2">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
               Trilha de auditoria
             </p>
             {m.auditoria.length === 0 ? (

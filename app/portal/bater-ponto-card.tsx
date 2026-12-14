@@ -300,7 +300,7 @@ export function BaterPontoCard() {
         </div>
         <div className="text-right">
           <span className="text-2xl font-extrabold tracking-tight text-foreground font-mono">{horaAtual}</span>
-          <p className="text-[10px] text-muted-foreground">Horário Oficial de Brasília</p>
+          <p className="text-xs text-muted-foreground">Horário Oficial de Brasília</p>
         </div>
       </div>
 
@@ -369,7 +369,7 @@ export function BaterPontoCard() {
             <CheckCircle2 className="w-4 h-4" />
             <span>Ponto Registrado com Sucesso! (Comprovante REP-P)</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 text-muted-foreground text-[11px]">
+          <div className="grid grid-cols-2 gap-2 text-muted-foreground text-xs">
             <div>
               <span className="font-medium text-foreground">NSR:</span> #{sucessoComprovante.nsr}
             </div>
@@ -380,7 +380,7 @@ export function BaterPontoCard() {
               <span className="font-medium text-foreground">Data/Hora:</span>{" "}
               {new Date(sucessoComprovante.dataHora).toLocaleString("pt-BR")}
             </div>
-            <div className="col-span-2 truncate font-mono text-[10px]">
+            <div className="col-span-2 truncate font-mono text-xs">
               <span className="font-medium text-foreground font-sans">Hash SHA-256:</span>{" "}
               {sucessoComprovante.hashSHA256}
             </div>
@@ -429,11 +429,11 @@ export function BaterPontoCard() {
             >
               <span>{formatarTipoLabel(tipo)}</span>
               {jaBatido ? (
-                <span className="text-[10px] text-success flex items-center gap-1 font-semibold">
+                <span className="text-xs text-success flex items-center gap-1 font-semibold">
                   <CheckCircle2 className="w-3 h-3" /> {incluidaPeloRh ? "Incluída pelo RH" : "Registrado"}
                 </span>
               ) : (
-                <span className="text-[10px] opacity-80 flex items-center gap-1">
+                <span className="text-xs opacity-80 flex items-center gap-1">
                   <Camera className="w-3 h-3" /> Tirar foto e registrar
                 </span>
               )}
@@ -443,7 +443,7 @@ export function BaterPontoCard() {
       </div>
 
       {/* Status de Segurança e Geolocalização */}
-      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground border-t pt-3">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground border-t pt-3">
         <div className="flex items-center gap-1.5 min-w-0">
           <MapPin className={`w-3.5 h-3.5 shrink-0 ${gpsErro && !posicao ? "text-destructive" : "text-primary"}`} />
           {posicao ? (
@@ -467,7 +467,7 @@ export function BaterPontoCard() {
         </div>
       </div>
       {gpsErro && !posicao && (
-        <p className="text-[11px] text-muted-foreground -mt-2">{gpsErro}</p>
+        <p className="text-xs text-muted-foreground -mt-2">{gpsErro}</p>
       )}
     </div>
   );

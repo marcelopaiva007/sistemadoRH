@@ -117,7 +117,7 @@ export function ConsumoView({
                 ))}
               </select>
               {veiculoEscolhido?.condutorAtual && (
-                <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                <span className="mt-0.5 block text-xs text-muted-foreground/80">
                   Será atribuído a {veiculoEscolhido.condutorAtual} (quem está com o carro).
                 </span>
               )}
@@ -148,7 +148,7 @@ export function ConsumoView({
             <label className="text-xs text-muted-foreground">
               Hodômetro (km)
               <input {...campo("hodometro")} className={CAMPO} inputMode="numeric" />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 É ele que permite calcular o consumo entre um registro e o próximo.
               </span>
             </label>

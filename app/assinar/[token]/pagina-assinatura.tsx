@@ -214,7 +214,7 @@ export function PaginaAssinaturaClient({
                     required
                     autoFocus
                   />
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs text-slate-400">
                     Digite apenas os números do seu CPF cadastrado na empresa.
                   </p>
                 </div>
@@ -249,7 +249,7 @@ export function PaginaAssinaturaClient({
                   />
                 </div>
                 <div className="pt-1 flex flex-wrap items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Não visualizou o contracheque acima?
                   </span>
                   <a
@@ -354,7 +354,7 @@ export function PaginaAssinaturaClient({
         )}
 
         {/* Rodapé institucional */}
-        <p className="text-[11px] text-center text-slate-400">
+        <p className="text-xs text-center text-slate-400">
           Assinatura eletrônica simples em conformidade com a MP 2.200-2/2001 e Lei nº 14.063/2020.
         </p>
       </div>

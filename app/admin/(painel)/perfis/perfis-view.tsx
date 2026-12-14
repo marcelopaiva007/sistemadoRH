@@ -207,7 +207,7 @@ export function PerfisView({
                   <div className="divide-y divide-border/60">
                     {sistema.grupos.map((grupo) => (
                       <div key={grupo.titulo} className="px-3 py-2">
-                        <p className="pb-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground/70 uppercase">
+                        <p className="pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground/70 uppercase">
                           {grupo.titulo}
                         </p>
                         <div className="space-y-1">

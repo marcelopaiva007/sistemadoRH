@@ -294,7 +294,7 @@ export function AprovacoesView({
         lateral={
           <div className="space-y-6">
             <div>
-              <h2 className="text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+              <h2 className="text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">
                 Decisões recentes
               </h2>
               {decididasRecentes.length === 0 ? (
@@ -316,7 +316,7 @@ export function AprovacoesView({
             </div>
 
             <div className="bg-card p-3">
-              <h2 className="text-[11px] font-semibold tracking-[.08em] text-primary uppercase">
+              <h2 className="text-xs font-semibold tracking-[.08em] text-primary uppercase">
                 Recusa sempre pede motivo
               </h2>
               <p className="mt-1.5 text-[13px] text-muted-foreground">

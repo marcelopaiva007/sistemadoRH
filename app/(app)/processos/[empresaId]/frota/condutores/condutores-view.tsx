@@ -160,7 +160,7 @@ export function CondutoresView({
             <label className="text-xs text-muted-foreground">
               Validade da CNH
               <input {...campo("cnhValidade")} type="date" className={CAMPO} />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Copie do documento — não é conta de 10 anos.
               </span>
             </label>
@@ -240,7 +240,7 @@ export function CondutoresView({
                         {c.pontosAcumulados} / {c.limitePontos}
                       </span>
                       {podeCurso && (
-                        <span className="ml-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
                           <TriangleAlert className="size-3" />
                           pode fazer o curso que zera
                         </span>

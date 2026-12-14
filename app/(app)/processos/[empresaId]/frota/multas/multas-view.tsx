@@ -190,7 +190,7 @@ export function MultasView({
                 <option value="sim">Sim</option>
                 <option value="nao">Não</option>
               </select>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Leia no auto: sete infrações do CTB não pontuam, mesmo sendo graves.
               </span>
             </label>
@@ -201,7 +201,7 @@ export function MultasView({
             <label className="text-xs text-muted-foreground">
               Data da notificação de autuação
               <input {...campo("dataExpedicaoNA")} type="date" className={CAMPO} />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 É dela que o prazo de 30 dias para indicar o condutor começa a contar.
               </span>
             </label>
@@ -285,7 +285,7 @@ export function MultasView({
                               ? `prazo perdido há ${Math.abs(m.diasParaIndicar)}d`
                               : `${m.diasParaIndicar}d para indicar`}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">até {m.prazoIndicacaoTexto}</p>
+                        <p className="text-xs text-muted-foreground">até {m.prazoIndicacaoTexto}</p>
                         {indicando !== m.id && (
                           <Button size="sm" className="mt-2 gap-2" variant={atrasada ? "destructive" : "default"} onClick={() => abrirIndicacao(m)}>
                             <UserCheck className="size-4" />

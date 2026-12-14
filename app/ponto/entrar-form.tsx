@@ -147,7 +147,7 @@ export function EntrarPontoForm() {
             {salvando ? "Entrando..." : "Entrar"}
           </Button>
 
-          <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+          <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
             <KeyRound className="size-3" />
             Esqueceu o PIN? Peça um novo ao RH.
           </p>
@@ -166,7 +166,7 @@ export function EntrarPontoForm() {
         descricaoAndroid="Abre direto pelo ícone, pronto para bater o ponto."
       />
 
-      <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+      <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
         <ShieldCheck className="size-3.5 text-success" />
         Registro conforme REP-P · Portaria MTP 671/2021
       </p>

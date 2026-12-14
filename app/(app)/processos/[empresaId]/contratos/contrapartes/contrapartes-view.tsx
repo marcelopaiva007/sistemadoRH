@@ -190,7 +190,7 @@ export function ContrapartesView({
             <label className="text-xs text-muted-foreground sm:col-span-2">
               E-mail para notificação formal
               <input {...campo("emailNotificacaoFormal")} type="email" className={CAMPO} />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 É para cá que vai o aviso de não-renovação. Endereço errado aqui é prazo cumprido
                 que não vale.
               </span>

@@ -191,7 +191,7 @@ export function GuiaTelaPara({ guia, lugar = "flutuante" }: { guia: Guia; lugar?
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-semibold text-foreground">Como usar esta tela</span>
-              <span className="block text-[11px] text-muted-foreground tabular-nums">
+              <span className="block text-xs text-muted-foreground tabular-nums">
                 guia de {rotuloDeDuracao(total)}
               </span>
             </span>
@@ -226,7 +226,7 @@ export function GuiaTelaPara({ guia, lugar = "flutuante" }: { guia: Guia; lugar?
       <Dialog open={aberto} onOpenChange={trocarAbertura}>
         <DialogContent className="max-h-[92vh] gap-3 overflow-y-auto sm:max-w-2xl">
           <div className="pr-8">
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-primary uppercase">
+            <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-primary uppercase">
               <Sparkles className="size-3" />
               Guia da tela
             </p>
@@ -275,7 +275,7 @@ export function GuiaTelaPara({ guia, lugar = "flutuante" }: { guia: Guia; lugar?
           </div>
 
           <div className="min-h-[74px] rounded-lg bg-muted/50 p-3">
-            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               {indice + 1} de {passos.length} · {passo.titulo}
             </p>
             {/* aria-live: quem usa leitor de tela ouve a narração trocar sozinha,
@@ -326,7 +326,7 @@ export function GuiaTelaPara({ guia, lugar = "flutuante" }: { guia: Guia; lugar?
           {/* O rodapé responde a pergunta que traz a pessoa até aqui ("o que eu
               alimento nesta tela?") sem depender de ela assistir até o fim. */}
           <div className="-mx-4 -mb-4 rounded-b-xl border-t bg-muted/40 px-4 py-3">
-            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               O que você alimenta aqui
             </p>
             <p className="mt-1 text-sm leading-relaxed">{guia.alimenta}</p>

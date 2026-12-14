@@ -140,7 +140,7 @@ export function NavLateral({
         >
           <span className="md:truncate">{topo.label}</span>
           {topo.contador != null && topo.contador > 0 && (
-            <span className="ml-auto shrink-0 bg-accent px-2 py-0.5 text-[11px] leading-none font-semibold tabular-nums text-accent-foreground">
+            <span className="ml-auto shrink-0 bg-accent px-2 py-0.5 text-xs leading-none font-semibold tabular-nums text-accent-foreground">
               {topo.contador}
             </span>
           )}
@@ -176,7 +176,7 @@ export function NavLateral({
                 type="button"
                 onClick={() => alternarGrupo(chave)}
                 aria-expanded={!recolhido}
-                className="hidden w-full items-center justify-between pt-1 pb-1 pr-2 pl-3 text-left text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase transition-colors hover:text-foreground md:flex"
+                className="hidden w-full items-center justify-between pt-1 pb-1 pr-2 pl-3 text-left text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase transition-colors hover:text-foreground md:flex"
               >
                 <span>{grupo.titulo}</span>
                 {recolhido ? (

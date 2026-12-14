@@ -262,7 +262,7 @@ export function AlugueisView({
                   ))}
                 </select>
                 {semCnpj.length > 0 && (
-                  <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                  <span className="mt-0.5 block text-xs text-muted-foreground/80">
                     Fora da lista por não ter CNPJ cadastrado: {semCnpj.map((e) => e.nome).join(", ")}.
                     Complete em Cadastros › Empresas (é preciso ser administrador).
                   </span>
@@ -276,7 +276,7 @@ export function AlugueisView({
                     <option key={c.id} value={c.id}>{c.razaoSocial}</option>
                   ))}
                 </select>
-                <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+                <span className="mt-0.5 block text-xs text-muted-foreground/80">
                   Não está na lista?{" "}
                   <Link href={`/processos/${empresaId}/contratos/contrapartes`} className="underline underline-offset-2">
                     Cadastre a contraparte
@@ -368,7 +368,7 @@ export function AlugueisView({
                 onChange={(e) => setReceber({ ...receber, valor: e.target.value })}
                 className={CAMPO}
               />
-              <span className="mt-0.5 block text-[11px] text-muted-foreground/80">
+              <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 Em branco = o valor previsto da parcela.
               </span>
             </label>
@@ -453,7 +453,7 @@ export function AlugueisView({
                   >
                     <div className="min-w-0">
                       <span className="font-medium">{p.competencia}</span>
-                      <span className="block text-[11px] text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         {p.recebido ? (
                           <>recebido {p.recebidoEmTexto} · {formatarReais(p.valorRecebido ?? p.valorPrevisto)}</>
                         ) : (

@@ -534,10 +534,10 @@ export function PendenciasView({
               return (
                 <div key={coluna.chave} className="min-w-0">
                   <div className="flex items-baseline justify-between gap-2 border-b-2 border-border pb-1.5">
-                    <h2 className="text-[11px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+                    <h2 className="text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">
                       {coluna.titulo}
                     </h2>
-                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                    <span className="text-xs tabular-nums text-muted-foreground">
                       {itens.length} {itens.length === 1 ? "item" : "itens"}
                     </span>
                   </div>

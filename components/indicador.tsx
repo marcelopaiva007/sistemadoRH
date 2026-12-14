@@ -49,7 +49,7 @@ export function Indicador({
   void variante;
   return (
     <div className={cn("min-w-0", className)}>
-      <div className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[.08em] text-muted-foreground uppercase">
+      <div className="flex items-center gap-1.5 text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">
         {icone && (
           <span aria-hidden className="contents">
             {icone}

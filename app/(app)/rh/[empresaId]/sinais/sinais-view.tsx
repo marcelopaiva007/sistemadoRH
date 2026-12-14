@@ -168,7 +168,7 @@ export function SinaisView({
               if (doGrupo.length === 0) return null;
               return (
                 <div key={g.value} className="space-y-2">
-                  <p className="text-[11px] font-semibold tracking-wide text-muted-foreground/70 uppercase">
+                  <p className="text-xs font-semibold tracking-wide text-muted-foreground/70 uppercase">
                     {g.label} ({doGrupo.length})
                   </p>
                   {doGrupo.map(s => (

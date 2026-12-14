@@ -36,7 +36,7 @@ export default function PontoLayout({ children }: { children: React.ReactNode })
             </div>
             <div className="leading-tight">
               <p className="text-sm font-bold tracking-tight">Ponto Eletrônico</p>
-              <p className="text-[11px] text-muted-foreground">LM Telecom · REP-P</p>
+              <p className="text-xs text-muted-foreground">LM Telecom · REP-P</p>
             </div>
           </div>
         </div>

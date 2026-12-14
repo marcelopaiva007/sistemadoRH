@@ -221,7 +221,7 @@ function Linha({
     <div className="flex flex-col gap-2 border-b border-border/60 py-3 last:border-b-0 sm:flex-row sm:items-start sm:gap-4">
       <div className={cn("w-16 shrink-0 text-sm font-semibold tabular-nums", CORES[p.severidade])}>
         {atrasada ? `${Math.abs(p.diasRestantes)}d` : `${p.diasRestantes}d`}
-        <span className="block text-[10px] font-normal text-muted-foreground">
+        <span className="block text-xs font-normal text-muted-foreground">
           {atrasada ? "atrasada" : p.venceEmTexto}
         </span>
       </div>

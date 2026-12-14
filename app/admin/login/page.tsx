@@ -42,7 +42,7 @@ export default async function AdminLoginPage({
       <section className="flex flex-col justify-between bg-foreground px-8 py-8 text-background lg:px-14 lg:py-12">
         <div className="flex items-center gap-2">
           <FastmaiLogo className="text-[22px] text-background" />
-          <span className="bg-primary px-1.5 py-1 text-[11px] leading-none font-extrabold tracking-[0.08em] text-primary-foreground uppercase">
+          <span className="bg-primary px-1.5 py-1 text-xs leading-none font-extrabold tracking-[0.08em] text-primary-foreground uppercase">
             Gestão
           </span>
         </div>

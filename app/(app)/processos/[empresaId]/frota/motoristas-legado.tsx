@@ -133,7 +133,7 @@ export function MotoristasLegadoPainel({
                       ))}
                     </select>
                     {sugestoes[v.id] && escolhas[v.id] === undefined && (
-                      <span className="mt-0.5 block text-[11px] text-muted-foreground">sugerido pelo nome — confira</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">sugerido pelo nome — confira</span>
                     )}
                   </TableCell>
                 </TableRow>
