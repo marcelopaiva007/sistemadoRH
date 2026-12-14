@@ -7,9 +7,8 @@ import { requireEmpresaAccess, empresasVisiveis } from "@/lib/rh-auth-guard";
 import { proximaMatricula } from "@/lib/matricula";
 import { registrarAuditoria, diffCampos } from "@/lib/audit";
 import { criariCiclo } from "@/lib/organograma";
-import { empresasDaMesmaMarca, marcaDaEmpresa } from "@/lib/escopo-marca";
+import { empresasDaMesmaMarca } from "@/lib/escopo-marca";
 import { invalidarConvitesDeDesligados } from "@/lib/pesquisa-vinculo";
-import { convidarParaPesquisaDesligamento } from "@/lib/pesquisa-desligamento";
 import { hojeUTC } from "@/lib/datas";
 import { destinoDaTransferencia, ehTransferencia } from "@/lib/transferencia";
 import { empresasDoGrupoDoUsuario } from "@/lib/transferencia-grupo";
@@ -335,11 +334,11 @@ export async function updateColaborador(
         data: novosDados,
       });
       // RD-001: transição true→false é o momento do desligamento — expira os
-      // convites de pesquisa em aberto (ver lib/pesquisa-vinculo.ts) e
-      // convida pra pesquisa de desligamento (fase 4, P09-OFF).
+      // convites de pesquisa em aberto (ver lib/pesquisa-vinculo.ts). Desde
+      // 14/12/2026 (v1.232.0) NÃO convida mais para pesquisa de desligamento:
+      // decisão do CEO — nada é pedido ao colaborador que saiu.
       if (atual.ativo && !parsed.data.ativo) {
         await invalidarConvitesDeDesligados(tx, id);
-        await convidarParaPesquisaDesligamento(tx, id, atual.empresaId, await marcaDaEmpresa(atual.empresaId));
       }
     });
   } catch {
@@ -429,14 +428,11 @@ export async function toggleColaboradorAtivo(
     if (estaDesligando) {
       await gravarRetratoDesligamento(tx, id, usuario);
     }
-    // RD-001 + fase 4 (P09-OFF): mesma regra do formulário de edição — ver acima.
-    // Os convites expiram também na transferência (a ficha nova recebe os
-    // dela); a pesquisa de DESLIGAMENTO não sai — a pessoa não saiu do grupo.
+    // RD-001: mesma regra do formulário de edição — ver acima. Os convites
+    // expiram também na transferência (a ficha nova recebe os dela). Pesquisa
+    // de desligamento não existe mais (14/12/2026).
     if (estaDesligando) {
       await invalidarConvitesDeDesligados(tx, id);
-      if (!transferindo) {
-        await convidarParaPesquisaDesligamento(tx, id, empresaId, await marcaDaEmpresa(empresaId));
-      }
     }
   });
 

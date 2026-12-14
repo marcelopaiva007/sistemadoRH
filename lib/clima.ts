@@ -321,7 +321,7 @@ const RECOMENDACOES: Record<DimensaoGPTW, { critico: string[]; atencao: string[]
     critico: [
       "Realizar workshop de inteligência emocional e comunicação não-violenta",
       "Implementar protocolo de convivência com mediação de conflitos",
-      "Entrevistas de desligamento para entender padrões de conflito",
+      "Revisar com os gestores as causas de desligamento registradas para entender padrões de conflito",
     ],
     atencao: [
       "Treinamento de liderança para gestão de equipes diversas",

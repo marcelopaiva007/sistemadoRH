@@ -6,7 +6,6 @@ import { CheckCircle2, ListChecks, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -17,13 +16,12 @@ import {
   adicionarItemChecklist,
   alternarItemChecklist,
   excluirItemChecklist,
-  salvarEntrevistaDesligamento,
 } from "@/lib/actions/rh-offboarding";
 import { itemOffboardingLabel } from "@/lib/constants-offboarding";
 import { motivoDesligamentoLabel } from "@/lib/constants-dp";
 import { ehTransferencia } from "@/lib/transferencia";
 import { formatarData } from "@/lib/datas";
-import { Campo, CampoData, CampoTexto, FormularioAction } from "./campos";
+import { CampoTexto, FormularioAction } from "./campos";
 import { BotaoExcluir } from "./dependentes-card";
 
 type ItemChecklist = {
@@ -33,16 +31,6 @@ type ItemChecklist = {
   concluido: boolean;
   concluidoPorNome: string | null;
 };
-
-type Entrevista = {
-  dataEntrevista: Date;
-  motivoReal: string | null;
-  recomendariaEmpresa: boolean | null;
-  satisfacaoGeral: number | null;
-  pontosPositivos: string | null;
-  pontosMelhoria: string | null;
-  observacoes: string | null;
-} | null;
 
 export function OffboardingCard({
   empresaId,
@@ -54,7 +42,6 @@ export function OffboardingCard({
   checklistDispensadoEm,
   checklistDispensadoPorNome,
   checklist,
-  entrevista,
 }: {
   empresaId: string;
   colaboradorId: string;
@@ -65,7 +52,6 @@ export function OffboardingCard({
   checklistDispensadoEm: Date | null;
   checklistDispensadoPorNome: string | null;
   checklist: ItemChecklist[];
-  entrevista: Entrevista;
 }) {
   const [gerando, setGerando] = useState(false);
   const [dispensando, setDispensando] = useState(false);
@@ -81,8 +67,8 @@ export function OffboardingCard({
         <CardContent>
           <Alert>
             <AlertDescription>
-              Este colaborador está ativo. O checklist de saída e a entrevista de desligamento ficam
-              disponíveis depois que a <strong>data de desligamento</strong> for preenchida na aba
+              Este colaborador está ativo. O checklist de saída fica
+              disponível depois que a <strong>data de desligamento</strong> for preenchida na aba
               Ficha.
             </AlertDescription>
           </Alert>
@@ -150,7 +136,7 @@ export function OffboardingCard({
                     title={
                       !motivoDesligamento
                         ? "Preencha o motivo do desligamento na aba Ficha para poder dispensar."
-                        : "Para desligamento antigo, sem como cobrar devolução de crachá/notebook/EPI de quem já saiu. A entrevista de desligamento também sai das pendências."
+                        : "Para desligamento antigo, sem como cobrar devolução de crachá/notebook/EPI de quem já saiu."
                     }
                     onClick={async () => {
                       setDispensando(true);
@@ -190,7 +176,7 @@ export function OffboardingCard({
           {checklistDispensado ? (
             <div className="space-y-3 py-6 text-center">
               <p className="text-sm text-muted-foreground">
-                Checklist e entrevista dispensados (desligamento antigo)
+                Checklist dispensado (desligamento antigo)
                 {checklistDispensadoEm && ` em ${formatarData(checklistDispensadoEm)}`}
                 {checklistDispensadoPorNome && ` por ${checklistDispensadoPorNome}`}.
               </p>
@@ -249,68 +235,6 @@ export function OffboardingCard({
               Checklist concluído.
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Entrevista de desligamento</CardTitle>
-          <CardDescription>
-            O motivo aqui pode diferir do motivo formal na ficha — é o espaço para o que a pessoa
-            relatou de verdade.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <FormularioAction
-            action={salvarEntrevistaDesligamento.bind(null, empresaId, colaboradorId)}
-            textoBotao={entrevista ? "Atualizar" : "Registrar entrevista"}
-            mensagemSucesso="Entrevista registrada."
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CampoData name="dataEntrevista" label="Data da entrevista" defaultValue={entrevista?.dataEntrevista} />
-              <Campo label="Satisfação geral (1 a 5)">
-                <input
-                  type="number"
-                  name="satisfacaoGeral"
-                  min={1}
-                  max={5}
-                  defaultValue={entrevista?.satisfacaoGeral ?? ""}
-                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                />
-              </Campo>
-            </div>
-            <Campo label="Motivo real relatado">
-              <Textarea name="motivoReal" rows={2} defaultValue={entrevista?.motivoReal ?? ""} />
-            </Campo>
-            <Campo label="Recomendaria a empresa?">
-              <select
-                name="recomendariaEmpresa"
-                defaultValue={
-                  entrevista?.recomendariaEmpresa === true
-                    ? "true"
-                    : entrevista?.recomendariaEmpresa === false
-                      ? "false"
-                      : ""
-                }
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <option value="">Não informado</option>
-                <option value="true">Sim</option>
-                <option value="false">Não</option>
-              </select>
-            </Campo>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo label="Pontos positivos">
-                <Textarea name="pontosPositivos" rows={2} defaultValue={entrevista?.pontosPositivos ?? ""} />
-              </Campo>
-              <Campo label="Pontos de melhoria">
-                <Textarea name="pontosMelhoria" rows={2} defaultValue={entrevista?.pontosMelhoria ?? ""} />
-              </Campo>
-            </div>
-            <Campo label="Observações">
-              <Textarea name="observacoes" rows={2} defaultValue={entrevista?.observacoes ?? ""} />
-            </Campo>
-          </FormularioAction>
         </CardContent>
       </Card>
     </div>

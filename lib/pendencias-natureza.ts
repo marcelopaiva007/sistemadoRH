@@ -62,7 +62,7 @@ export const PENDENCIAS_PRAZO = [
   "desligamentosIncompletos",
   "ciclosAvaliacaoAEncerrar",
   "horasExtrasExcedidas",
-  // 19/08/2026. `planosAcaoVencidos` e `desligamentosSemEntrevista` têm data
+  // 19/08/2026. `planosAcaoVencidos` tem data
   // que já passou; `desligamentosSemChecklist` cobra também quem está em aviso
   // prévio (a saída está marcada e o checklist já precisa existir);
   // `sinaisAbertos` entra aqui e não em DECIDIR porque o sinal carrega prazo e
@@ -71,7 +71,6 @@ export const PENDENCIAS_PRAZO = [
   // veio de DECIDIR em 20/08 (ver o comentário lá em cima).
   "planosAcaoVencidos",
   "desligamentosSemChecklist",
-  "desligamentosSemEntrevista",
   "sinaisAbertos",
   "entregasNaoConfirmadas",
   // 26/11/2026. Prazo legal puro (S-2200 até a véspera da admissão, S-2299 em

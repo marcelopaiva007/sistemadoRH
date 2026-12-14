@@ -348,8 +348,9 @@ export function pontosDeAtencao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAc
  * do relatório"). Uma ação por problema encontrado, do mais grave para o
  * menos grave, com responsável e prazo contados da data do relatório. As
  * práticas seguem o que o mercado recomenda para cada sintoma: conversa
- * individual com o gestor que concentra saídas, entrevista de desligamento e
- * conversa de permanência com quem fica quando as saídas são a pedido,
+ * individual com o gestor que concentra saídas, conversa de permanência com
+ * quem fica quando as saídas são a pedido (o grupo não faz entrevista com quem
+ * sai — decisão do CEO de 14/12/2026),
  * acompanhamento de 30/60/90 dias quando a saída é de gente nova, devolutiva
  * do eNPS às equipes. É sugestão: quem decide é a diretoria, e o registro
  * formal fica na Central de Sinais (onde a ação ganha dono e desfecho).
@@ -382,7 +383,7 @@ export function planoDeAcao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" 
     add(`gestor:${g.nome}`, `Conversa individual com ${g.nome}: causas das ${g.saidas12m} saídas em 12 meses (${pct(g.turnover12mPct)}) e metas de retenção da equipe para o próximo trimestre.`, `Diretoria + ${g.nome}`, 15);
   }
   if (p.mes.desligados >= 3 && p.pedidosNoMes / p.mes.desligados > 0.5) {
-    add("entrevistas-pedido", "Entrevista de desligamento em todas as saídas a pedido e conversa de permanência (o que faria você ficar?) com quem continua nos setores que mais perderam gente.", "RH", 30);
+    add("entrevistas-pedido", "Conversa de permanência (o que faria você ficar?) com quem continua nos setores que mais perderam gente a pedido, e causa de cada pedido de demissão registrada pelo RH com o gestor.", "RH", 30);
   }
   if (p.contratacao12m.saidasAte90 > 0) {
     const g = p.gestoresContratacao[0];
@@ -406,7 +407,7 @@ export function planoDeAcao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" 
     add("saidas-sem-causa", `Registrar a causa das ${p.semCausaNoMes} saídas do mês que estão sem causa (sem isso o relatório não explica o porquê).`, "RH + gestores", 5);
   }
   if (p.indicadores.bonsDesempenhos.mes.length) {
-    add("bons-desempenhos", `Entrevista de desligamento com quem saiu tendo avaliação alta (${p.indicadores.bonsDesempenhos.mes.map((b) => b.nome).join(", ")}) e conversa de permanência com os demais de avaliação alta dos mesmos setores.`, "RH + gestores", 15);
+    add("bons-desempenhos", `Revisar com o gestor a causa da saída de quem tinha avaliação alta (${p.indicadores.bonsDesempenhos.mes.map((b) => b.nome).join(", ")}) e conversa de permanência com os demais de avaliação alta dos mesmos setores.`, "RH + gestores", 15);
   }
   const absMes = p.indicadores.absenteismo;
   if (absMes.registradas12m > 0 && absMes.mes.pct !== null && absMes.mes.pct > LIMITE_ABSENTEISMO_PCT) {

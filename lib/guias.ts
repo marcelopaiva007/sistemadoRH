@@ -296,7 +296,7 @@ export const GUIAS: Guia[] = [
     paraQue:
       "A área de controle dos desligamentos: a meta do ano, quanto as saídas custaram, quais setores e gestores puxam o número — e, na aba Registros, o que falta fechar de cada saída.",
     alimenta:
-      "A reunião de gerentes (placar, custo, quadros por setor e por gestor) e o andamento do checklist de saída e da entrevista de desligamento.",
+      "A reunião de gerentes (placar, custo, quadros por setor e por gestor) e o andamento do checklist de saída.",
     passos: [
       {
         titulo: "O placar da meta",
@@ -320,7 +320,7 @@ export const GUIAS: Guia[] = [
         titulo: "O motivo formal fica na ficha",
         fala: "Data e motivo do desligamento são preenchidos na ficha do colaborador. Esta tela é o passo seguinte: o que ainda falta encerrar depois que a saída foi registrada.",
         cena: "fluxo",
-        rotulos: ["Data na ficha", "Checklist de saída", "Entrevista feita"],
+        rotulos: ["Data e motivo na ficha", "Causa registrada", "Checklist de saída"],
       },
       {
         titulo: "Feche o checklist item por item",
@@ -329,10 +329,10 @@ export const GUIAS: Guia[] = [
         rotulos: ["Equipamento devolvido", "Acessos removidos", "Documentos assinados"],
       },
       {
-        titulo: "A entrevista de saída vira dado",
-        fala: "Registrar que a entrevista foi feita é o que alimenta a leitura de por que as pessoas saem. Sem ela, sobra o número de turnover sem explicação nenhuma.",
+        titulo: "A causa registrada pelo RH vira dado",
+        fala: "Quem explica a saída é o RH, com o gestor: motivo legal e causa na ficha. Não se pede nada a quem saiu — nem entrevista, nem pesquisa. Sem a causa preenchida, sobra o número de turnover sem explicação nenhuma.",
         cena: "grafico",
-        rotulos: ["Salário", "Gestor", "Rotina", "Outra proposta"],
+        rotulos: ["Desempenho", "Comportamento", "Reestruturação", "Pedido"],
       },
     ],
   },

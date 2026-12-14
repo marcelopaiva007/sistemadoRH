@@ -86,50 +86,8 @@ async function main() {
     throw new RollbackProposital();
   });
 
-  console.log("3. Entrevista de desligamento: upsert e constraint UNIQUE por colaborador");
-  await rodarComRollback(async (tx) => {
-    const criada = await tx.entrevistaDesligamento.create({
-      data: {
-        empresaId: empresa.id,
-        colaboradorId: colaborador.id,
-        dataEntrevista: dataUTC(2026, 6, 5),
-        satisfacaoGeral: 4,
-        recomendariaEmpresa: true,
-      },
-    });
-    ok(criada.colaboradorId === colaborador.id, "entrevista criada");
-
-    const atualizada = await tx.entrevistaDesligamento.upsert({
-      where: { colaboradorId: colaborador.id },
-      create: {
-        empresaId: empresa.id,
-        colaboradorId: colaborador.id,
-        dataEntrevista: dataUTC(2026, 6, 5),
-      },
-      update: { satisfacaoGeral: 2, motivoReal: "Mudança de cidade" },
-    });
-    ok(atualizada.satisfacaoGeral === 2 && atualizada.motivoReal === "Mudança de cidade", "upsert atualiza a entrevista existente em vez de duplicar");
-
-    try {
-      await tx.entrevistaDesligamento.create({
-        data: {
-          empresaId: empresa.id,
-          colaboradorId: colaborador.id,
-          dataEntrevista: dataUTC(2026, 6, 6),
-        },
-      });
-      ok(false, "deveria ter sido recusado");
-    } catch (e) {
-      ok(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002", "a constraint UNIQUE impede duas entrevistas para o mesmo colaborador");
-    }
-
-    throw new RollbackProposital();
-  });
-
   const sobrouChecklist = await prisma.checklistDesligamento.count({ where: { colaboradorId: colaborador.id } });
-  const sobrouEntrevista = await prisma.entrevistaDesligamento.count({ where: { colaboradorId: colaborador.id } });
   ok(sobrouChecklist === 0, "nenhum item de checklist de teste sobrou no banco");
-  ok(sobrouEntrevista === 0, "nenhuma entrevista de teste sobrou no banco");
 
   console.log(falhas === 0 ? "\nTodos os testes passaram." : `\n${falhas} teste(s) falharam.`);
   await prisma.$disconnect();
