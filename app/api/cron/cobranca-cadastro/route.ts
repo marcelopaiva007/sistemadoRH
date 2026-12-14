@@ -7,6 +7,7 @@
 //   /api/cron/lembrete-pesquisa       cobra o colaborador para responder pesquisa
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { executarCobrancaCadastro } from "@/lib/cobranca-cadastro-colaborador";
 import { deveRodarAgora, origemAutorizacao } from "@/lib/cron-horario";
 
@@ -16,7 +17,7 @@ export const runtime = "nodejs";
 // colaborador). Mesmo teto do lembrete-portal, que percorre a mesma base.
 export const maxDuration = 300;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -53,3 +54,6 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("cobranca-cadastro", executar);

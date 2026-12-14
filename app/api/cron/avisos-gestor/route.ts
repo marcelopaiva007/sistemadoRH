@@ -15,6 +15,7 @@
 // `?simular=1` mostra sem enviar).
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { executarAvisosDoGestor } from "@/lib/aviso-gestor";
 import { deveRodarAgora, origemAutorizacao } from "@/lib/cron-horario";
 
@@ -23,7 +24,7 @@ export const runtime = "nodejs";
 // cobrança de cadastro. 120s cobre com folga.
 export const maxDuration = 120;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -54,3 +55,6 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("avisos-gestor", executar);

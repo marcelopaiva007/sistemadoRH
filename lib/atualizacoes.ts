@@ -26,9 +26,21 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.226.0",
+    data: "14/12/2026",
+    horario: "08:00",
+    titulo: "Rotinas automáticas num lugar só: registro de cada execução e a tela Rotinas no admin",
+    itens: [
+      "Catálogo das 17 rotinas automáticas, com o que cada uma faz e quando roda, e registro de cada chamada da Vercel: quando foi chamada, se terminou bem ou com erro e quanto tempo levou. O registro nunca derruba a rotina: se ele falhar, a rotina segue como antes.",
+      "Tela Rotinas na Gestão FASTMAI (/admin/rotinas): rotina parada (sem chamada além do intervalo normal), com erro na última execução ou sem agendamento aparece no topo, com as últimas falhas e a mensagem de cada uma.",
+      "É a 1ª etapa do agendador único. A tela mede o pior tempo das rotinas de 15 em 15 minutos somadas, o número que diz se dá para juntar tudo numa chamada só sem estourar o tempo de uma função.",
+      "Achado: a rotina de backup do banco existe, mas não está no agendamento da Vercel, então hoje não roda. A tela mostra isso como \"Sem agendamento\".",
+    ],
+  },
+  {
     versao: "1.225.0",
-    data: "13/12/2026",
-    horario: "12:45",
+    data: "14/12/2026",
+    horario: "07:50",
     titulo: "Relatório gerencial: absenteísmo, perda de bons desempenhos e quadro contra o negócio",
     itens: [
       "Nova seção \"Indicadores de pessoas\" no relatório mensal. Absenteísmo do mês = dias de falta aprovada e não abonada ÷ (quadro médio × dias do mês), comparado com o mês anterior. Acima de 3%, vira ponto de atenção e ação no plano. Sem nenhuma ausência lançada no ano, o relatório diz isso em vez de mostrar 0%.",
@@ -38,8 +50,8 @@ export const ATUALIZACOES: Atualizacao[] = [
   },
   {
     versao: "1.224.0",
-    data: "13/12/2026",
-    horario: "12:15",
+    data: "14/12/2026",
+    horario: "07:45",
     titulo: "Planos de ação: o responsável agora é um usuário do sistema",
     itens: [
       "Na tela Planos de ação, a coluna Responsável virou uma lista com os usuários ativos do grupo (a mesma do dono na Central de Sinais). Dá para trocar a pessoa de qualquer ação em aberto; ação concluída ou cancelada mantém quem estava, porque a entrega já foi contada para ela.",

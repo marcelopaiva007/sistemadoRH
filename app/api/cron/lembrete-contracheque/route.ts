@@ -2,13 +2,14 @@
 // Executado diariamente via Vercel Cron no horário configurado pelo RH.
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { deveRodarAgora, origemAutorizacao } from "@/lib/cron-horario";
 import { rodadaLembreteContracheque } from "@/lib/contracheques/lembretes";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -34,3 +35,6 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("lembrete-contracheque", executar);

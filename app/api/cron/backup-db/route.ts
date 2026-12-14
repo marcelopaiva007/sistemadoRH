@@ -13,6 +13,7 @@
 //   - B2_KEY_ID, B2_APPLICATION_KEY: credenciais Backblaze B2
 //   - B2_BUCKET: nome do bucket (ex: sistema-lm-rh)
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { createGzip } from "node:zlib";
@@ -139,7 +140,7 @@ async function uploadB2(buffer: Buffer, key: string): Promise<void> {
   }
 }
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   if (!autorizado(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -180,3 +181,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Backup falhou" }, { status: 500 });
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("backup-db", executar);

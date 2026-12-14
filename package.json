@@ -1,6 +1,6 @@
 {
   "name": "sistema-rh",
-  "version": "1.225.0",
+  "version": "1.226.0",
   "private": true,
   "scripts": {
     "// ━━━━━━━━━━━━━━━━ DESENVOLVIMENTO ━━━━━━━━━━━━━━━━": "",
@@ -86,6 +86,7 @@
     "test:alertas-resumo-mensal": "tsx scripts/test-alertas-resumo-mensal.ts",
     "smoke:relatorio-gerencial": "tsx scripts/smoke-relatorio-gerencial.ts",
     "test:regularizacao-desligamentos": "tsx scripts/test-regularizacao-desligamentos.ts",
+    "test:rotinas": "tsx scripts/test-rotinas.ts",
     "test:relatorio-indicadores": "tsx scripts/test-relatorio-indicadores.ts",
     "smoke:regularizacao-desligamentos": "tsx scripts/smoke-regularizacao-desligamentos.ts",
     "smoke:pesquisa-enps": "tsx scripts/smoke-pesquisa-enps.ts",

@@ -10,6 +10,7 @@
 // e-mail mensal é o toque no ombro; o sinal é a memória.
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { verificarPlanosDeAcaoVencidos, verificarDesligamentosConcentrados, verificarTaxaRespostaBaixa, type ResultadoAlertas } from "@/lib/alertas";
 import { enviarResumoMensalDeAlertas, type Dirigente } from "@/lib/alertas-resumo-mensal";
 import { prisma } from "@/lib/prisma";
@@ -46,7 +47,7 @@ async function carregarDirigentes(): Promise<Dirigente[]> {
 // se a rodada foi saudável.
 const resumo = (r: ResultadoAlertas) => ({ avaliados: r.avaliados, situacoes: r.itens.length });
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -87,3 +88,6 @@ export async function GET(req: NextRequest) {
     sinais,
   });
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("alertas-rh", executar);

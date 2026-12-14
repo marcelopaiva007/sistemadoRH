@@ -16,6 +16,7 @@
 // provado que a lista é confiável; alerta de lista que ainda mente ensina o
 // time a ignorar o canal.
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { prisma } from "@/lib/prisma";
 import { sincronizarPendencias } from "@/lib/processos/pendencias";
 import { origemAutorizacao } from "@/lib/cron-horario";
@@ -23,7 +24,7 @@ import { origemAutorizacao } from "@/lib/cron-horario";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   const origem = origemAutorizacao(req);
   if (!origem) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -48,3 +49,6 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("pendencias-processos", executar);

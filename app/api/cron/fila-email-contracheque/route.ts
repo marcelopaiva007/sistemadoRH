@@ -8,13 +8,14 @@
 // contracheque pegar o saldo novo do dia antes deles.
 
 import { NextRequest, NextResponse } from "next/server";
+import { comRegistro } from "@/lib/rotinas-registro";
 import { origemAutorizacao } from "@/lib/cron-horario";
 import { processarFilaEmailContracheque } from "@/lib/contracheques/fila-email";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-export async function GET(req: NextRequest) {
+async function executar(req: NextRequest) {
   if (!origemAutorizacao(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -32,3 +33,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
 }
+
+// Registro de cada chamada (lib/rotinas-registro.ts, tela /admin/rotinas).
+export const GET = comRegistro("fila-email-contracheque", executar);

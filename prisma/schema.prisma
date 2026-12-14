@@ -4315,3 +4315,36 @@ model IndicadorNegocioAno {
   @@unique([grupoId, ano])
   @@schema("rh")
 }
+
+// Registro das rotinas automáticas (v1.226.0) — 1ª etapa do agendador único
+// (lib/rotinas.ts). `RotinaEstado` é uma linha por rotina, atualizada a cada
+// chamada da Vercel (inclusive as que olham o relógio e não trabalham): é o
+// que diz se a rotina PAROU. `ExecucaoRotina` guarda só as execuções de
+// verdade (OK ou ERRO), com a duração — a base para saber se tudo cabe num
+// agendador só. Fica 90 dias.
+model RotinaEstado {
+  rotina           String    @id
+  ultimaChamadaEm  DateTime
+  ultimaExecucaoEm DateTime?
+  // OK | ERRO — da última execução de verdade.
+  ultimaSituacao   String?
+
+  @@schema("rh")
+}
+
+model ExecucaoRotina {
+  id          String   @id @default(cuid())
+  rotina      String
+  iniciadaEm  DateTime
+  duracaoMs   Int
+  // OK | ERRO
+  situacao    String
+  // Corpo da resposta, resumido (contagens) — sem dado pessoal: as rotas só
+  // devolvem números.
+  resumo      String?
+  erro        String?
+
+  @@index([rotina, iniciadaEm])
+  @@index([situacao, iniciadaEm])
+  @@schema("rh")
+}
