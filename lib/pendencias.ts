@@ -755,6 +755,8 @@ async function feriasEmRiscoPorEmpresa(
           status: true,
           dataInicio: true,
           dataFim: true,
+          // v1.232.0: a mesma "dobra paga" da tela de Férias.
+          dobraPagaEm: true,
         },
       },
       // As MESMAS ausências da tela de Férias (26/11/2026): com o direito

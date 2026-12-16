@@ -1110,6 +1110,13 @@ model SolicitacaoFerias {
   decididoPorNome         String?
   decididoEm              DateTime?
   motivoDecisao           String?
+  // Dobra paga (v1.232.0): gozo que começou depois do fim do período
+  // concessivo é pago em dobro (CLT art. 137). Quando o RH registra que a
+  // dobra já foi paga, o gozo volta a cobrir o período e sai do "Risco de
+  // dobra" e de "Férias vencidas" — o atraso fica no histórico, não como
+  // pendência eterna.
+  dobraPagaEm             DateTime?
+  dobraPagaPorNome        String?
   createdAt               DateTime    @default(now())
   updatedAt               DateTime    @updatedAt
 

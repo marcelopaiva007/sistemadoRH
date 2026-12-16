@@ -358,7 +358,16 @@ export const STATUS_PERIODO_BADGE: StatusBadgeMap<StatusPeriodo> = {
 export const DIAS_ALERTA_RISCO_DOBRA = 60;
 
 /** Solicitação com as datas de gozo — o risco depende de QUANDO ela cai, não só de existir. */
-export type SolicitacaoParaRiscoDobra = SolicitacaoParaCalculo & { dataInicio: Date; dataFim: Date };
+export type SolicitacaoParaRiscoDobra = SolicitacaoParaCalculo & {
+  dataInicio: Date;
+  dataFim: Date;
+  /**
+   * v1.232.0: quando o gozo caiu (todo ou em parte) depois do concessivo e o RH
+   * registrou que a dobra já foi paga. Opcional para os chamadores antigos —
+   * ausente vale como "não paga".
+   */
+  dobraPagaEm?: Date | null;
+};
 
 export type PeriodoEmRiscoDeDobra = {
   periodo: PeriodoAquisitivo;
@@ -374,12 +383,54 @@ export type PeriodoEmRiscoDeDobra = {
  * pago junto com as férias e acompanha a fração: só cobre se ela começa no prazo.
  */
 function diasCobertosAteOLimite(s: SolicitacaoParaRiscoDobra, limiteConcessivo: Date): number {
+  // Dobra já paga (v1.232.0): o atraso aconteceu e foi quitado — não há mais o
+  // que cobrar, então o gozo cobre o período inteiro. Sem isto quem gozou fora
+  // do prazo e recebeu a dobra ficava em "Férias vencidas" para sempre, porque
+  // gozo passado não muda de data.
+  if (s.dobraPagaEm) return s.dias + s.diasAbono;
   const inicio = inicioDoDiaUTC(s.dataInicio);
   const fim = inicioDoDiaUTC(s.dataFim);
   const limite = inicioDoDiaUTC(limiteConcessivo);
   if (inicio > limite) return 0;
   const gozoNoPrazo = fim <= limite ? s.dias : Math.min(s.dias, contarDiasCorridos(inicio, limite));
   return gozoNoPrazo + s.diasAbono;
+}
+
+/**
+ * Dias (gozo + abono) de uma solicitação que caem DEPOIS do fim do concessivo do
+ * período a que ela está ligada — os dias que geram pagamento em dobro (art.
+ * 137). Ignora `dobraPagaEm`: a ficha mostra o atraso mesmo depois de pago,
+ * com a marcação ao lado. 0 = gozo inteiro dentro do prazo.
+ */
+export function diasForaDoPrazo(
+  s: Pick<SolicitacaoParaRiscoDobra, "dataInicio" | "dataFim" | "dias" | "diasAbono">,
+  limiteConcessivo: Date,
+): number {
+  const semDobraPaga: SolicitacaoParaRiscoDobra = {
+    ...s,
+    periodoAquisitivoInicio: s.dataInicio,
+    status: "APROVADA",
+    dobraPagaEm: null,
+  };
+  return Math.max(0, s.dias + s.diasAbono - diasCobertosAteOLimite(semDobraPaga, limiteConcessivo));
+}
+
+/**
+ * O período aquisitivo cujo concessivo cobre `dataInicio` (o mais antigo entre
+ * os que já fecharam e ainda têm prazo nessa data). Usado para sugerir, no
+ * lançamento retroativo, o período certo para a data de gozo — escolher outro
+ * liga o gozo a um período já vencido e gera "risco de dobra" sem atraso real.
+ */
+export function periodoQueCobreAData<T extends Pick<PeriodoAquisitivo, "fim" | "limiteConcessivo">>(
+  periodos: readonly T[],
+  dataInicio: Date,
+): T | null {
+  const dia = inicioDoDiaUTC(dataInicio);
+  return (
+    periodos.find(
+      (p) => inicioDoDiaUTC(p.fim) < dia && dia <= inicioDoDiaUTC(p.limiteConcessivo),
+    ) ?? null
+  );
 }
 
 /**

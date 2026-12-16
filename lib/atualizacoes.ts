@@ -26,6 +26,18 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.232.0",
+    data: "16/12/2026",
+    horario: "15:30",
+    titulo: "Férias: período de cada gozo, aviso de fora do prazo e \"Dobra paga\"",
+    itens: [
+      "Na ficha (aba Férias), cada férias da Programação mostra a qual período aquisitivo está ligada.",
+      "Férias que começam depois do \"Gozar até\" do seu período aparecem marcadas \"Fora do prazo\", com quantos dias foram em dobro (CLT art. 137).",
+      "Novo botão \"Dobra paga\" nessas férias: registrado o pagamento da dobra, o colaborador sai do filtro \"Risco de dobra\" e de \"Férias vencidas\" nas Pendências. Dá para desfazer, e fica na auditoria.",
+      "Em \"Lançar férias já gozadas\", a lista mostra o prazo de cada período e, se a data do gozo passar do prazo do período escolhido, o sistema avisa e diz qual período cobre aquela data.",
+    ],
+  },
+  {
     versao: "1.231.0",
     data: "14/12/2026",
     horario: "12:00",

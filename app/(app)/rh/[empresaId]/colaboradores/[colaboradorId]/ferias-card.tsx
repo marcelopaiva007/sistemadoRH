@@ -16,9 +16,16 @@ import {
   excluirSolicitacaoFerias,
   registrarFeriasGozadas,
   conciliarSaldoFerias,
+  registrarDobraPaga,
 } from "@/lib/actions/rh-ferias";
 import { Badge } from "@/components/ui/badge";
-import { STATUS_PERIODO_BADGE, DIAS_FERIAS_POR_PERIODO, type ResumoFerias } from "@/lib/ferias";
+import {
+  STATUS_PERIODO_BADGE,
+  DIAS_FERIAS_POR_PERIODO,
+  diasForaDoPrazo,
+  periodoQueCobreAData,
+  type ResumoFerias,
+} from "@/lib/ferias";
 import {
   alertaDeAvisoPrevio,
   AVISO_FERIADOS_NAO_CONFERIDOS,
@@ -43,6 +50,8 @@ type Solicitacao = {
   solicitadoPorNome: string | null;
   decididoPorNome: string | null;
   motivoDecisao: string | null;
+  dobraPagaEm: Date | null;
+  dobraPagaPorNome: string | null;
 };
 
 export function FeriasCard({
@@ -62,6 +71,10 @@ export function FeriasCard({
   // Início escolhido no formulário de programação — só para os avisos ao vivo
   // (art. 134 §3º e 135). Quem decide é o servidor (validarSolicitacaoFerias).
   const [inicioProgramado, setInicioProgramado] = useState("");
+  // Lançamento retroativo (v1.232.0): período escolhido e início do gozo, só
+  // para o aviso de "fora do prazo" e a sugestão do período certo.
+  const [periodoGozada, setPeriodoGozada] = useState("");
+  const [inicioGozada, setInicioGozada] = useState("");
 
   if (!resumo) {
     return (
@@ -84,6 +97,22 @@ export function FeriasCard({
   const periodosSelecionaveis = resumo.periodos.filter((p) => p.status !== "EM_CURSO" && p.saldo > 0);
   // Acumulado pelo DIREITO de cada período (art. 130/133), não 30 × períodos.
   const acumuladoConciliavel = periodosSelecionaveis.reduce((total, p) => total + p.direito, 0);
+
+  // Aviso do lançamento retroativo: o gozo informado cai depois do prazo do
+  // período escolhido? Se sim, diz qual período cobre a data — ligar ao
+  // período errado é o que gera "risco de dobra" sem atraso de verdade.
+  const periodoEscolhidoGozada =
+    periodosSelecionaveis.find((p) => paraInputDate(p.inicio) === periodoGozada) ??
+    periodosSelecionaveis[0] ??
+    null;
+  const dataInicioGozada = dataDoFormulario(inicioGozada);
+  const avisoGozadaForaDoPrazo =
+    periodoEscolhidoGozada && dataInicioGozada && dataInicioGozada > periodoEscolhidoGozada.limiteConcessivo
+      ? {
+          limite: periodoEscolhidoGozada.limiteConcessivo,
+          sugerido: periodoQueCobreAData(periodosSelecionaveis, dataInicioGozada),
+        }
+      : null;
 
   const dataInicioProgramada = dataDoFormulario(inicioProgramado);
   const avisosProgramacao = dataInicioProgramada
@@ -276,7 +305,16 @@ export function FeriasCard({
             {/* Lançamento retroativo: a base foi importada sem histórico de gozo,
                 então o RH precisa poder registrar o que já aconteceu. Sem isso o
                 saldo fica inflado e todo mundo com 2+ anos aparece como vencido. */}
-            <Dialog open={gozadaAberto} onOpenChange={setGozadaAberto}>
+            <Dialog
+              open={gozadaAberto}
+              onOpenChange={(aberto) => {
+                setGozadaAberto(aberto);
+                if (!aberto) {
+                  setPeriodoGozada("");
+                  setInicioGozada("");
+                }
+              }}
+            >
               <DialogTrigger
                 render={<Button size="sm" variant="outline" disabled={periodosSelecionaveis.length === 0} />}
               >
@@ -298,25 +336,59 @@ export function FeriasCard({
                   action={registrarFeriasGozadas.bind(null, empresaId, colaboradorId)}
                   textoBotao="Registrar"
                   mensagemSucesso="Férias registradas no histórico."
-                  onSuccess={() => setGozadaAberto(false)}
+                  onSuccess={() => {
+                    setGozadaAberto(false);
+                    setPeriodoGozada("");
+                    setInicioGozada("");
+                  }}
                 >
                   <Campo label="Período aquisitivo">
                     <select
                       name="periodoAquisitivoInicio"
                       required
+                      onChange={(e) => setPeriodoGozada(e.target.value)}
                       className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                       {periodosSelecionaveis.map((p) => (
                         <option key={p.inicio.toISOString()} value={paraInputDate(p.inicio)}>
-                          {formatarData(p.inicio)} a {formatarData(p.fim)} — {p.saldo} dia(s) de saldo
+                          {formatarData(p.inicio)} a {formatarData(p.fim)} — {p.saldo} dia(s) de saldo · gozar até{" "}
+                          {formatarData(p.limiteConcessivo)}
                         </option>
                       ))}
                     </select>
                   </Campo>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div
+                    className="grid gap-4 sm:grid-cols-2"
+                    onChange={(e) => {
+                      const alvo = e.target as HTMLInputElement;
+                      if (alvo.name === "dataInicio") setInicioGozada(alvo.value);
+                    }}
+                  >
                     <CampoData name="dataInicio" label="Início do gozo" />
                     <CampoData name="dataFim" label="Fim do gozo" />
                   </div>
+                  {avisoGozadaForaDoPrazo && (
+                    <Alert variant="destructive">
+                      <AlertDescription>
+                        Este gozo começa depois do prazo do período escolhido (gozar até{" "}
+                        <strong className="tabular-nums">{formatarData(avisoGozadaForaDoPrazo.limite)}</strong>)
+                        — férias fora do prazo são pagas em dobro (CLT art. 137) e o colaborador vai
+                        para &quot;Risco de dobra&quot;.{" "}
+                        {avisoGozadaForaDoPrazo.sugerido ? (
+                          <>
+                            Pela data, o período certo é{" "}
+                            <strong className="tabular-nums">
+                              {formatarData(avisoGozadaForaDoPrazo.sugerido.inicio)} a{" "}
+                              {formatarData(avisoGozadaForaDoPrazo.sugerido.fim)}
+                            </strong>
+                            .
+                          </>
+                        ) : (
+                          <>Se a dobra já foi paga, registre depois em &quot;Dobra paga&quot; na linha das férias.</>
+                        )}
+                      </AlertDescription>
+                    </Alert>
+                  )}
                   <CampoTexto
                     name="diasAbono"
                     label="Dias vendidos na época (abono), se houve"
@@ -433,83 +505,135 @@ export function FeriasCard({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {solicitacoes.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="tabular-nums">
-                        {formatarData(s.dataInicio)} — {formatarData(s.dataFim)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">{s.dias}</TableCell>
-                      <TableCell className="text-right tabular-nums">{s.diasAbono || "—"}</TableCell>
-                      <TableCell
-                        className="tabular-nums"
-                        title="CLT art. 145: férias e abono pagos até 2 dias antes do início"
-                      >
-                        {s.status === "PENDENTE" || s.status === "APROVADA"
-                          ? formatarData(dataLimitePagamento(s.dataInicio))
-                          : "—"}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={s.status} map={STATUS_SOLICITACAO_BADGE} />
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {s.decididoPorNome ?? "—"}
-                        {s.motivoDecisao && <span className="block text-xs">{s.motivoDecisao}</span>}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          {s.status === "PENDENTE" && (
-                            <>
+                  {solicitacoes.map((s) => {
+                    // v1.232.0: a qual período a férias está ligada e se cai
+                    // depois do prazo dele — antes isso não aparecia em lugar
+                    // nenhum, e o "Risco de dobra" parecia sem motivo.
+                    const periodo = resumo.periodos.find(
+                      (p) => p.inicio.getTime() === new Date(s.periodoAquisitivoInicio).getTime(),
+                    );
+                    const viva = s.status === "APROVADA" || s.status === "PENDENTE";
+                    const foraDoPrazo = periodo && viva ? diasForaDoPrazo(s, periodo.limiteConcessivo) : 0;
+                    return (
+                      <TableRow key={s.id}>
+                        <TableCell className="tabular-nums">
+                          {formatarData(s.dataInicio)} — {formatarData(s.dataFim)}
+                          {periodo && (
+                            <span className="block text-xs text-muted-foreground">
+                              Período {formatarData(periodo.inicio)} — {formatarData(periodo.fim)}
+                            </span>
+                          )}
+                          {foraDoPrazo > 0 &&
+                            (s.dobraPagaEm ? (
+                              <Badge
+                                variant="outline"
+                                className="mt-1"
+                                title={`Registrada por ${s.dobraPagaPorNome ?? "—"} em ${formatarData(s.dobraPagaEm)}`}
+                              >
+                                Fora do prazo · dobra paga
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="destructive"
+                                className="mt-1"
+                                title={`Começa depois do prazo do período (gozar até ${formatarData(periodo!.limiteConcessivo)}): ${foraDoPrazo} dia(s) em dobro — CLT art. 137`}
+                              >
+                                Fora do prazo · {foraDoPrazo} d em dobro
+                              </Badge>
+                            ))}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">{s.dias}</TableCell>
+                        <TableCell className="text-right tabular-nums">{s.diasAbono || "—"}</TableCell>
+                        <TableCell
+                          className="tabular-nums"
+                          title="CLT art. 145: férias e abono pagos até 2 dias antes do início"
+                        >
+                          {s.status === "PENDENTE" || s.status === "APROVADA"
+                            ? formatarData(dataLimitePagamento(s.dataInicio))
+                            : "—"}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={s.status} map={STATUS_SOLICITACAO_BADGE} />
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {s.decididoPorNome ?? "—"}
+                          {s.motivoDecisao && <span className="block text-xs">{s.motivoDecisao}</span>}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            {s.status === "PENDENTE" && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={async () => {
+                                    const r = await decidirFerias(empresaId, s.id, "APROVADA");
+                                    if (r.ok) toast.success("Férias aprovadas.");
+                                    else toast.error(r.error);
+                                  }}
+                                >
+                                  <Check className="size-4" />
+                                  Aprovar
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={async () => {
+                                    const r = await decidirFerias(empresaId, s.id, "REPROVADA");
+                                    if (r.ok) toast.success("Férias reprovadas.");
+                                    else toast.error(r.error);
+                                  }}
+                                >
+                                  <X className="size-4" />
+                                </Button>
+                              </>
+                            )}
+                            {s.status === "APROVADA" && (
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={async () => {
-                                  const r = await decidirFerias(empresaId, s.id, "APROVADA");
-                                  if (r.ok) toast.success("Férias aprovadas.");
+                                  const r = await decidirFerias(empresaId, s.id, "CANCELADA");
+                                  if (r.ok) toast.success("Férias canceladas.");
                                   else toast.error(r.error);
                                 }}
                               >
-                                <Check className="size-4" />
-                                Aprovar
+                                Cancelar
                               </Button>
+                            )}
+                            {s.status === "APROVADA" && foraDoPrazo > 0 && (
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                title={
+                                  s.dobraPagaEm
+                                    ? "Desfazer o registro de dobra paga"
+                                    : "Registrar que a dobra destas férias já foi paga — tira o colaborador do Risco de dobra"
+                                }
                                 onClick={async () => {
-                                  const r = await decidirFerias(empresaId, s.id, "REPROVADA");
-                                  if (r.ok) toast.success("Férias reprovadas.");
+                                  const paga = !s.dobraPagaEm;
+                                  const r = await registrarDobraPaga(empresaId, s.id, paga);
+                                  if (r.ok) toast.success(paga ? "Dobra registrada como paga." : "Registro de dobra paga desfeito.");
                                   else toast.error(r.error);
                                 }}
                               >
-                                <X className="size-4" />
+                                {s.dobraPagaEm ? "Desfazer dobra" : "Dobra paga"}
                               </Button>
-                            </>
-                          )}
-                          {s.status === "APROVADA" && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={async () => {
-                                const r = await decidirFerias(empresaId, s.id, "CANCELADA");
-                                if (r.ok) toast.success("Férias canceladas.");
-                                else toast.error(r.error);
-                              }}
-                            >
-                              Cancelar
-                            </Button>
-                          )}
-                          {s.status !== "APROVADA" && (
-                            <BotaoExcluir
-                              onConfirm={async () => {
-                                const r = await excluirSolicitacaoFerias(empresaId, s.id);
-                                if (r.ok) toast.success("Solicitação excluída.");
-                                else toast.error(r.error);
-                              }}
-                            />
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                            )}
+                            {s.status !== "APROVADA" && (
+                              <BotaoExcluir
+                                onConfirm={async () => {
+                                  const r = await excluirSolicitacaoFerias(empresaId, s.id);
+                                  if (r.ok) toast.success("Solicitação excluída.");
+                                  else toast.error(r.error);
+                                }}
+                              />
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
