@@ -126,6 +126,8 @@ export default async function FeriasPage({
             status: true,
             dataInicio: true,
             dataFim: true,
+            // v1.232.0: dobra já paga não conta mais como risco.
+            dobraPagaEm: true,
           },
         },
         // Faltas injustificadas (art. 130) e afastamentos do INSS (art. 133)

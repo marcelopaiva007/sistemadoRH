@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { registrarAuditoria } from "@/lib/audit";
 import { dataDoFormulario, formatarData, somarDiasUTC } from "@/lib/datas";
-import { calcularFerias, validarSolicitacaoFerias } from "@/lib/ferias";
+import { calcularFerias, diasForaDoPrazo, validarSolicitacaoFerias } from "@/lib/ferias";
 import { SELECT_AUSENCIAS_PARA_FERIAS, WHERE_AUSENCIAS_PARA_FERIAS } from "@/lib/ferias-clt";
 import type { ActionResult } from "@/lib/constants";
 
@@ -493,5 +493,90 @@ export async function excluirSolicitacaoFerias(empresaId: string, id: string): P
 
   revalidatePath(`/rh/${empresaId}/colaboradores/${solicitacao.colaboradorId}`);
   revalidatePath(`/rh/${empresaId}/aprovacoes`);
+  return { ok: true };
+}
+
+/**
+ * Registra (ou desfaz) que a dobra de um gozo fora do prazo já foi paga
+ * (v1.232.0). Gozo que começa depois do fim do concessivo é pago em dobro (CLT
+ * art. 137) e, sem esta marcação, o colaborador ficava para sempre em "Risco de
+ * dobra" e em "Férias vencidas" — gozo passado não muda de data. Com ela o gozo
+ * volta a cobrir o período; o atraso continua visível na ficha.
+ *
+ * Só vale para férias APROVADAS que de fato caem fora do prazo do período a que
+ * estão ligadas: marcar "dobra paga" em gozo dentro do prazo não tem sentido e
+ * esconderia um vínculo de período errado.
+ */
+export async function registrarDobraPaga(
+  empresaId: string,
+  id: string,
+  paga: boolean,
+): Promise<ActionResult> {
+  const usuario = await requireEmpresaAccess(empresaId);
+
+  const solicitacao = await prisma.solicitacaoFerias.findFirst({
+    where: { id, empresaId },
+    select: {
+      id: true,
+      status: true,
+      colaboradorId: true,
+      periodoAquisitivoInicio: true,
+      dataInicio: true,
+      dataFim: true,
+      dias: true,
+      diasAbono: true,
+      dobraPagaEm: true,
+      colaborador: { select: { nome: true, dataAdmissao: true } },
+    },
+  });
+  if (!solicitacao) return { ok: false, error: "Solicitação não encontrada nesta empresa." };
+  if (solicitacao.status !== "APROVADA") {
+    return { ok: false, error: "Só férias aprovadas podem ter a dobra registrada." };
+  }
+
+  if (paga) {
+    if (solicitacao.dobraPagaEm) return { ok: true };
+    if (!solicitacao.colaborador.dataAdmissao) {
+      return { ok: false, error: "Preencha a data de admissão na ficha do colaborador." };
+    }
+    // Com as ausências: um afastamento do art. 133 desloca os períodos, e o
+    // limite tem de ser o mesmo que a tela mostra.
+    const ausencias = await prisma.ausencia.findMany({
+      where: { colaboradorId: solicitacao.colaboradorId, ...WHERE_AUSENCIAS_PARA_FERIAS },
+      select: SELECT_AUSENCIAS_PARA_FERIAS,
+    });
+    const { periodos } = calcularFerias(solicitacao.colaborador.dataAdmissao, [], undefined, ausencias);
+    const periodo = periodos.find(
+      (p) => p.inicio.getTime() === solicitacao.periodoAquisitivoInicio.getTime(),
+    );
+    if (!periodo || diasForaDoPrazo(solicitacao, periodo.limiteConcessivo) === 0) {
+      return {
+        ok: false,
+        error:
+          "Estas férias estão dentro do prazo do período a que estão ligadas — não há dobra a registrar. Se o alerta continua, confira se o período aquisitivo escolhido é o certo.",
+      };
+    }
+  } else if (!solicitacao.dobraPagaEm) {
+    return { ok: true };
+  }
+
+  await prisma.solicitacaoFerias.update({
+    where: { id },
+    data: paga
+      ? { dobraPagaEm: new Date(), dobraPagaPorNome: usuario?.name ?? null }
+      : { dobraPagaEm: null, dobraPagaPorNome: null },
+  });
+
+  await registrarAuditoria({
+    empresaId,
+    acao: "ATUALIZAR",
+    entidade: "SolicitacaoFerias",
+    entidadeId: id,
+    resumo: `Férias de ${solicitacao.colaborador.nome} (${formatarData(solicitacao.dataInicio)} a ${formatarData(solicitacao.dataFim)}) — ${paga ? "dobra registrada como paga" : "registro de dobra paga desfeito"}.`,
+  });
+
+  revalidatePath(`/rh/${empresaId}/colaboradores/${solicitacao.colaboradorId}`);
+  revalidatePath(`/rh/${empresaId}/ferias`);
+  revalidatePath(`/rh/${empresaId}`);
   return { ok: true };
 }

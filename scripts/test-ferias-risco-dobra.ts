@@ -8,8 +8,11 @@
 // anterior há 13 meses aparecia em risco mesmo com meses de concessivo pela
 // frente.
 import {
+  calcularFerias,
   DIAS_ALERTA_RISCO_DOBRA,
+  diasForaDoPrazo,
   emRiscoDeDobra,
+  periodoQueCobreAData,
   periodosEmRiscoDeDobra,
   type SolicitacaoParaRiscoDobra,
 } from "@/lib/ferias";
@@ -118,6 +121,62 @@ ok(
 
 console.log("6. Quem ainda não fechou 12 meses nunca está em risco");
 ok(!emRiscoDeDobra(dataUTC(2026, 3, 1), [], HOJE), "admitido há 9 meses: sem risco");
+
+console.log("7. Dobra paga (v1.232.0): gozo fora do prazo já quitado sai do risco");
+// Caso real (16/12/2026, Silvania): admissão 02/10/2023. P2 = 02/10/2024–01/10/2025,
+// gozar até 01/10/2026; 15 dias em 18/12/2025 e 15 em 29/10/2026 (28 dias
+// depois do prazo). Saldo 0, mas 15 dias em dobro → ficava em "Férias vencidas"
+// para sempre, porque gozo passado não muda de data.
+const HOJE_7 = dataUTC(2026, 12, 16);
+const admissaoS = dataUTC(2023, 10, 2);
+const p1S = admissaoS;
+const p2S = dataUTC(2024, 10, 2);
+const p3S = dataUTC(2025, 10, 2);
+const historicoS = (dobraPagaEm: Date | null) => [
+  ferias(p1S, dataUTC(2024, 12, 19), 15),
+  ferias(p1S, dataUTC(2025, 6, 16), 15),
+  ferias(p2S, dataUTC(2025, 12, 18), 15),
+  { ...ferias(p2S, dataUTC(2026, 10, 29), 15), dobraPagaEm },
+  ferias(p3S, dataUTC(2026, 12, 1), 30),
+];
+ok(calcularFerias(admissaoS, historicoS(null), HOJE_7).saldoDisponivel === 0, "saldo 0 nos dois casos");
+const riscoS = periodosEmRiscoDeDobra(admissaoS, historicoS(null), HOJE_7);
+ok(
+  riscoS.length === 1 && riscoS[0].vencido && riscoS[0].diasDescobertos === 15,
+  "sem dobra paga: P2 com 15 dias fora do prazo, dobra caracterizada",
+);
+ok(!emRiscoDeDobra(admissaoS, historicoS(dataUTC(2026, 12, 16)), HOJE_7), "com a dobra paga registrada: sai do risco");
+ok(
+  diasForaDoPrazo(ferias(p2S, dataUTC(2026, 10, 29), 15), dataUTC(2026, 10, 1)) === 15,
+  "diasForaDoPrazo: os 15 dias de 29/10/2026 estão fora do prazo de 01/10/2026",
+);
+ok(
+  diasForaDoPrazo({ ...ferias(p2S, dataUTC(2026, 10, 29), 15), dobraPagaEm: dataUTC(2026, 12, 16) }, dataUTC(2026, 10, 1)) === 15,
+  "diasForaDoPrazo ignora a dobra paga: a ficha continua mostrando o atraso",
+);
+ok(
+  diasForaDoPrazo(ferias(p2S, dataUTC(2025, 12, 18), 15), dataUTC(2026, 10, 1)) === 0,
+  "gozo dentro do prazo: 0 dia fora",
+);
+
+console.log("8. Período ligado errado: a data cabia em outro período (caso Denise)");
+// Admissão 01/04/2020. Gozo 06/08/2026 ligado ao período 2024/2025 (prazo
+// 31/03/2026) acusava dobra; ligado ao 2025/2026 (prazo 31/03/2027) está em dia.
+const admissaoD = dataUTC(2020, 4, 1);
+const { periodos: periodosD } = calcularFerias(admissaoD, [], HOJE_7);
+const sugeridoD = periodoQueCobreAData(periodosD, dataUTC(2026, 8, 6));
+ok(
+  sugeridoD?.inicio.getTime() === dataUTC(2025, 4, 1).getTime(),
+  "periodoQueCobreAData: 06/08/2026 pertence ao período 01/04/2025–31/03/2026",
+);
+ok(
+  periodoQueCobreAData(periodosD, dataUTC(2025, 7, 1))?.inicio.getTime() === dataUTC(2024, 4, 1).getTime(),
+  "periodoQueCobreAData: 01/07/2025 pertence ao período 01/04/2024–31/03/2025",
+);
+ok(
+  periodoQueCobreAData(periodosD, dataUTC(2026, 3, 1))?.inicio.getTime() === dataUTC(2024, 4, 1).getTime(),
+  "01/03/2026 ainda está no prazo do período 2024/2025 (gozar até 31/03/2026)",
+);
 
 if (falhas > 0) {
   console.error(`\n${falhas} teste(s) falharam.`);
