@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { CHAVE_ANTHROPIC, segredo } from "@/lib/segredos";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { enviarTelegramReservado as sendTelegramMessage } from "@/lib/telegram";
 import { sendEmail } from "@/lib/email";
 import { emailDe } from "@/lib/delegacoes/destino-email";
 import { diasAtePrazo, prazoEmTexto } from "@/lib/delegacoes/consultas";

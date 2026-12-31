@@ -8,8 +8,9 @@ import {
 } from "@/lib/constants-dp";
 import { RUBRICAS_HORA_EXTRA, LIMITE_HORAS_EXTRAS_MES } from "@/lib/constants-folha";
 import { hojeUTC, somarDiasUTC, diferencaEmDiasUTC } from "@/lib/datas";
-import { emRiscoDeDobra } from "@/lib/ferias";
-import { SELECT_AUSENCIAS_PARA_FERIAS, WHERE_AUSENCIAS_PARA_FERIAS } from "@/lib/ferias-clt";
+import { SELECT_FERIAS_CARTEIRA, situacaoNaCarteira } from "@/lib/ferias-carteira";
+import { FAIXAS, piorFaixa, type Faixa } from "@/lib/ferias-faixas";
+import { faixasDeFerias } from "@/lib/configuracao-avisos";
 import { BALDES_SEM_ESTRUTURA } from "@/lib/estrutura-pendente";
 import { esocialAEnviarPorEmpresa } from "@/lib/esocial";
 
@@ -316,7 +317,8 @@ export const ROTULOS_PENDENCIA: Record<keyof Pendencias, string> = {
   catPendente: "CAT sem emitir",
   integracoesAtrasadas: "Integração atrasada",
   epiVencido: "EPI vencido",
-  feriasVencidas: "Férias vencidas",
+  // A chave é anterior à v1.233.0; o que conta hoje são as faixas de prazo.
+  feriasVencidas: "Férias a programar ou em dobra",
   avisoPrevio: "Aviso prévio em curso",
   desligamentosIncompletos: "Desligamento incompleto",
   ciclosAvaliacaoAEncerrar: "Ciclo de avaliação a encerrar",
@@ -452,10 +454,9 @@ const COLABORADOR_ATIVO = Prisma.sql`EXISTS (SELECT 1 FROM rh."Colaborador" c WH
 const ts = (d: Date) => Prisma.sql`${d.toISOString()}::timestamp`;
 
 /**
- * As pendências contadas fora da SQL. Só uma: "Férias vencidas" depende do
- * motor de períodos aquisitivos (lib/ferias.ts), que não tem tradução honesta
- * em SQL — e a tela de Férias usa a mesma função para o filtro "Risco de
- * dobra". Duas cópias da regra (uma em SQL, outra em TS) foi exatamente o que
+ * As pendências contadas fora da SQL. Férias depende do motor de períodos
+ * aquisitivos (lib/ferias.ts) e das faixas (lib/ferias-faixas.ts), que não têm
+ * tradução honesta em SQL — e a tela de Férias usa as mesmas funções. Duas cópias da regra (uma em SQL, outra em TS) foi exatamente o que
  * deixou o falso positivo de "gozou há 13 meses" passar até 26/11/2026.
  */
 //
@@ -505,7 +506,7 @@ function subconsultasDePendencias(
       Prisma.sql`FROM rh."EntregaEPI" x WHERE ${ESCOPO} AND x."validoAte" IS NOT NULL AND x."validoAte" < ${hojeSql} AND ${COLABORADOR_ATIVO}`,
     ],
     // Férias vencidas: NÃO mora aqui desde 26/11/2026 — ver
-    // `feriasEmRiscoPorEmpresa`, logo abaixo.
+    // `feriasPorFaixaEmpresa`, logo abaixo.
     // Aviso prévio: desligamento registrado para os próximos 7 dias e a
     // pessoa ainda ativa — a saída está marcada, o processo tem que andar.
     avisoPrevio: [
@@ -699,7 +700,7 @@ export async function pendenciasPorEmpresa(
   const hoje = hojeUTC();
   const [linhas, ferias, esocial] = await Promise.all([
     contarPorEmpresa(cliente, empresaIds, subconsultasDePendencias(hoje, visiveis)),
-    feriasEmRiscoPorEmpresa(cliente, empresaIds, hoje),
+    feriasPorFaixaEmpresa(cliente, empresaIds, hoje),
     esocialAEnviarPorEmpresa(cliente, empresaIds),
   ]);
 
@@ -709,9 +710,9 @@ export async function pendenciasPorEmpresa(
     const p = mapa.get(linha.empresaId);
     if (p) p[linha.chave] += linha.n;
   }
-  for (const [empresaId, n] of ferias) {
+  for (const [empresaId, porFaixa] of ferias) {
     const p = mapa.get(empresaId);
-    if (p) p.feriasVencidas += n;
+    if (p) p.feriasVencidas += FAIXAS.reduce((t, f) => t + porFaixa[f], 0);
   }
   for (const [empresaId, n] of esocial) {
     const p = mapa.get(empresaId);
@@ -722,56 +723,55 @@ export async function pendenciasPorEmpresa(
 }
 
 /**
- * "Férias vencidas" por CNPJ: ativos com algum período aquisitivo em risco de
- * dobra, pela regra de `emRiscoDeDobra` (lib/ferias.ts) — a MESMA que a tela
- * de Férias usa no filtro "Risco de dobra", para o cartão e a lista baterem
- * pessoa a pessoa.
+ * Férias que pedem ação, por CNPJ e por faixa (lib/ferias-faixas.ts): Planejar,
+ * Programar, Urgente e Em dobra — a MESMA regra e a mesma busca da tela de
+ * Férias, para o cartão e a lista baterem pessoa a pessoa. Cada pessoa conta
+ * uma vez, na faixa mais grave. Férias vencidas que ainda têm prazo ficam só no
+ * Quadro de avisos, e período em análise não conta (v1.233.0).
  *
  * Sem dataAdmissao a pessoa fica de fora — preenchê-la é lacuna da tela
  * inicial, não pendência daqui. O corte de 364 dias na admissão é só para não
- * trazer quem ainda não fechou o primeiro período (nunca está em risco); a
- * decisão continua sendo da função.
+ * trazer quem ainda não fechou o primeiro período.
  */
-async function feriasEmRiscoPorEmpresa(
+async function feriasPorFaixaEmpresa(
   cliente: Cliente,
   empresaIds: string[],
   hoje: Date,
-): Promise<Map<string, number>> {
-  const colaboradores = await cliente.colaborador.findMany({
-    where: {
-      empresaId: { in: empresaIds },
-      ativo: true,
-      dataAdmissao: { not: null, lte: somarDiasUTC(hoje, -364) },
-    },
-    select: {
-      empresaId: true,
-      dataAdmissao: true,
-      ferias: {
-        where: { status: { in: ["APROVADA", "PENDENTE"] } },
-        select: {
-          periodoAquisitivoInicio: true,
-          dias: true,
-          diasAbono: true,
-          status: true,
-          dataInicio: true,
-          dataFim: true,
-          // v1.232.0: a mesma "dobra paga" da tela de Férias.
-          dobraPagaEm: true,
-        },
+): Promise<Map<string, Record<Faixa, number>>> {
+  const [faixas, colaboradores] = await Promise.all([
+    faixasDeFerias(),
+    cliente.colaborador.findMany({
+      where: {
+        empresaId: { in: empresaIds },
+        ativo: true,
+        dataAdmissao: { not: null, lte: somarDiasUTC(hoje, -364) },
       },
-      // As MESMAS ausências da tela de Férias (26/11/2026): com o direito
-      // reduzido pelo art. 130 ou zerado pelo 133, o risco é sobre o direito
-      // novo — sem isto o cartão e a lista voltariam a discordar.
-      ausencias: { where: WHERE_AUSENCIAS_PARA_FERIAS, select: SELECT_AUSENCIAS_PARA_FERIAS },
-    },
-  });
+      select: { empresaId: true, dataAdmissao: true, ...SELECT_FERIAS_CARTEIRA },
+    }),
+  ]);
 
-  const porEmpresa = new Map<string, number>();
+  const porEmpresa = new Map<string, Record<Faixa, number>>();
   for (const c of colaboradores) {
-    if (!c.dataAdmissao || !emRiscoDeDobra(c.dataAdmissao, c.ferias, hoje, undefined, c.ausencias)) continue;
-    porEmpresa.set(c.empresaId, (porEmpresa.get(c.empresaId) ?? 0) + 1);
+    const faixa = piorFaixa(situacaoNaCarteira(c, faixas, hoje));
+    if (!faixa) continue;
+    const conta = porEmpresa.get(c.empresaId) ?? { EM_DOBRA: 0, URGENTE: 0, PROGRAMAR: 0, PLANEJAR: 0 };
+    conta[faixa]++;
+    porEmpresa.set(c.empresaId, conta);
   }
   return porEmpresa;
+}
+
+/** A pendência de férias partida por faixa — a descrição do cartão. */
+export async function feriasPorFaixa(
+  empresaIds: string[],
+  cliente: Cliente = prisma,
+): Promise<Record<Faixa, number>> {
+  const total: Record<Faixa, number> = { EM_DOBRA: 0, URGENTE: 0, PROGRAMAR: 0, PLANEJAR: 0 };
+  if (empresaIds.length === 0) return total;
+  for (const conta of (await feriasPorFaixaEmpresa(cliente, empresaIds, hojeUTC())).values()) {
+    for (const f of FAIXAS) total[f] += conta[f];
+  }
+  return total;
 }
 
 /**

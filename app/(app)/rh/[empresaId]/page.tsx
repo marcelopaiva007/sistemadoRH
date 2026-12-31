@@ -7,6 +7,7 @@ import {
   pesquisasAbertasDaEmpresa,
   ciclosAEncerrarDaEmpresa,
   vencidosDaEmpresa,
+  feriasPorFaixa,
 } from "@/lib/pendencias";
 import { resumoDaEmpresa, lacunasDaBase, lacunasDosDesligados } from "@/lib/dashboard";
 import { DashboardEmpresa } from "./dashboard-empresa";
@@ -41,7 +42,7 @@ export default async function InicioDaEmpresaPage({
   const empresas = await escopoDeEmpresas(usuario, empresasParam);
   const visiveis = await empresasVisiveis(usuario);
 
-  const [resumo, pendencias, base, semRegistro, baseDesligados, pesquisasAbertas, ciclosAEncerrar, vencidos] =
+  const [resumo, pendencias, base, semRegistro, baseDesligados, pesquisasAbertas, ciclosAEncerrar, vencidos, ferias] =
     await Promise.all([
       resumoDaEmpresa(empresas),
       pendenciasDaEmpresa(empresas, prisma, visiveis),
@@ -55,6 +56,7 @@ export default async function InicioDaEmpresaPage({
       ciclosAEncerrarDaEmpresa(empresas),
       // O que já venceu dentro de ASO/NR/Contrato "vencendo" — o RH começa por ali.
       vencidosDaEmpresa(empresas),
+      feriasPorFaixa(empresas),
     ]);
 
   return (
@@ -77,6 +79,7 @@ export default async function InicioDaEmpresaPage({
         diasAlerta={DIAS_ALERTA_VENCIMENTO}
         pesquisasAbertas={pesquisasAbertas}
         ciclosAEncerrar={ciclosAEncerrar}
+        ferias={ferias}
         vencidos={vencidos}
       />
       {/* Por último: pendência é o que exige ação HOJE; preenchimento da base

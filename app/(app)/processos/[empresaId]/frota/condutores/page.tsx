@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { ehExterno, nomeDoCondutor, porNome, SELECT_NOME_CONDUTOR, WHERE_CONDUTOR_ATIVO } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import { requireFrotaEmpresa } from "@/lib/processos-auth-guard";
 import { escopoDeEmpresas } from "@/lib/rh-auth-guard";
@@ -30,8 +31,7 @@ export default async function CondutoresPage({
       select: { nome: true, marca: { select: { nome: true } } },
     }),
     prisma.condutor.findMany({
-      where: { empresaId: { in: escopo }, colaborador: { ativo: true } },
-      orderBy: { colaborador: { nome: "asc" } },
+      where: { empresaId: { in: escopo }, ...WHERE_CONDUTOR_ATIVO },
       select: {
         id: true,
         colaboradorId: true,
@@ -44,7 +44,10 @@ export default async function CondutoresPage({
         cursoReciclagemUltimaData: true,
         possuiEAR: true,
         statusHabilitacao: true,
-        colaborador: { select: { nome: true } },
+        ...SELECT_NOME_CONDUTOR,
+        cpfExterno: true,
+        telefoneExterno: true,
+        empresaExterna: true,
         // TODAS as infrações indicadas nos últimos 12 meses, com pontos e
         // natureza. Duas contas saem daqui: os PONTOS ATIVOS (soma do que
         // pontua — pontuação no CTB expira em janela móvel de 12 meses, então
@@ -81,13 +84,16 @@ export default async function CondutoresPage({
   // prefill, salvar uma correção de categoria apagaria a validade da CNH.
   const paraInput = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
-  const naTela: CondutorNaTela[] = condutores.map((c) => {
+  const naTela: CondutorNaTela[] = condutores.sort(porNome).map((c) => {
     const gravissimas = c.infracoesIndicadas.filter((i) => i.natureza === "GRAVISSIMA").length;
     const pontosAtivos = c.infracoesIndicadas.reduce((a, i) => a + (i.geraPontos ? i.pontos : 0), 0);
     return {
       id: c.id,
       colaboradorId: c.colaboradorId,
-      nome: c.colaborador.nome,
+      nome: nomeDoCondutor(c),
+      externo: ehExterno(c)
+        ? { cpf: c.cpfExterno, telefone: c.telefoneExterno, empresa: c.empresaExterna }
+        : null,
       empresaNome: nomeDaEmpresa.get(c.empresaId) ?? "—",
       cnhCategoria: c.cnhCategoria,
       cnhNumero: c.cnhNumero,

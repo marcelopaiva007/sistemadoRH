@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { abonosDoMes } from "@/lib/ponto-abonos";
 import { requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { marcacoesDaJornada } from "@/lib/ponto-jornada";
 import {
@@ -111,6 +112,12 @@ export interface DadosHorasTrabalhadas {
   totalMinutos: number;
   diasTrabalhados: number;
   horaMedia: number;
+  /** Horas abonadas em parte do dia, somadas. */
+  minutosAbonados: number;
+  /** Dias inteiros abonados. */
+  diasAbonados: number;
+  /** "14/12/2026: 14:00 às 17:00 (3h)" — um por dia. */
+  abonos: string[];
 }
 
 /** Relatório de horas trabalhadas por colaborador no mês ("AAAA-MM", calendário de Brasília). */
@@ -133,11 +140,17 @@ export async function obterHorasTrabalhadas(
 
     const marcacoes = await marcacoesDaJornada(prisma, { empresaId, de: inicio, ate: fim });
 
+    // Abonos APROVADOS do mês (v1.233.0): dia inteiro conta em dias; meio
+    // período e horário, em horas. Vêm da ausência e do Tratamento de Ponto — o
+    // mesmo atestado lançado nos dois não conta em dobro.
+    const abonos = await abonosDoMes(prisma, empresaId, competencia);
+
     const resultado: DadosHorasTrabalhadas[] = [];
 
     for (const colab of colaboradores) {
       const marcacoesColab = marcacoes.filter((m) => m.colaboradorId === colab.id);
-      if (marcacoesColab.length === 0) continue;
+      const abono = abonos.get(colab.id) ?? { minutos: 0, dias: 0, detalhes: [] };
+      if (marcacoesColab.length === 0 && abono.minutos === 0 && abono.dias === 0) continue;
 
       let diasTrabalhados = 0;
       let totalMinutos = 0;
@@ -159,6 +172,9 @@ export async function obterHorasTrabalhadas(
         totalMinutos: minutosInteiros % 60,
         diasTrabalhados,
         horaMedia: Math.round(horaMedia * 100) / 100,
+        minutosAbonados: abono.minutos,
+        diasAbonados: abono.dias,
+        abonos: abono.detalhes,
       });
     }
 

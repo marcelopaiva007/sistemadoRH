@@ -19,6 +19,9 @@ interface DadoHorasTrabalhadas {
   totalMinutos: number;
   diasTrabalhados: number;
   horaMedia: number;
+  minutosAbonados: number;
+  diasAbonados: number;
+  abonos: string[];
 }
 
 interface HorasTrabalhadasRelatorioProps {
@@ -97,6 +100,7 @@ export function HorasTrabalhadasRelatorio({ dados, mesReferencia }: HorasTrabalh
                   <TableHead className="text-right">Total Horas</TableHead>
                   <TableHead className="text-right">Dias Trabalhados</TableHead>
                   <TableHead className="text-right">Hora Média</TableHead>
+                  <TableHead>Abonado</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -108,6 +112,29 @@ export function HorasTrabalhadasRelatorio({ dados, mesReferencia }: HorasTrabalh
                     </TableCell>
                     <TableCell className="text-right">{d.diasTrabalhados}</TableCell>
                     <TableCell className="text-right">{d.horaMedia.toFixed(2)}h</TableCell>
+                    <TableCell>
+                      {d.minutosAbonados === 0 && d.diasAbonados === 0 ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <>
+                          <span className="tabular-nums">
+                            {[
+                              d.diasAbonados > 0 ? `${d.diasAbonados} dia(s)` : null,
+                              d.minutosAbonados > 0
+                                ? `${Math.floor(d.minutosAbonados / 60)}h ${d.minutosAbonados % 60}m`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" + ")}
+                          </span>
+                          {d.abonos.map((a) => (
+                            <span key={a} className="block text-xs text-muted-foreground">
+                              {a}
+                            </span>
+                          ))}
+                        </>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -463,7 +463,21 @@ function NovoCicloForm({ empresaId, onSuccess }: { empresaId: string; onSuccess:
       </DialogHeader>
       <div className="space-y-2">
         <Label htmlFor="nome">Nome</Label>
-        <Input id="nome" name="nome" placeholder='Ex.: "1º Semestre 2026"' required autoFocus />
+        <Input id="nome" name="nome" placeholder='Ex.: "Avaliação 2º semestre de 2026"' required autoFocus />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="periodoAvaliado">Período avaliado</Label>
+        <Input
+          id="periodoAvaliado"
+          name="periodoAvaliado"
+          placeholder="Ex.: 2º semestre de 2026"
+          maxLength={60}
+          required
+        />
+        <p className="text-xs text-muted-foreground">
+          É o que o convite do Telegram cita: &quot;A avaliação de desempenho do 2º semestre de 2026
+          está aberta&quot;. As datas abaixo são o prazo para responder.
+        </p>
       </div>
       <div className="space-y-2">
         <Label htmlFor="tipo">Tipo</Label>

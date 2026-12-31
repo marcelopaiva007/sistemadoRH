@@ -11,8 +11,20 @@ import { FilaDeDecisao, type ItemDeDecisao } from "@/components/padroes/fila-de-
 import { tipoTratamentoLabel, tipoMarcacaoLabel } from "@/lib/constants-ponto";
 import { formatarTamanho } from "@/lib/anexos";
 import { formatarData, formatarDataHoraBrasilia } from "@/lib/datas";
+import { rotuloDuracao } from "@/lib/abono-periodo";
+import type { AvisosDeDecisao } from "@/lib/configuracao-avisos";
+import { EditarDuracaoAusencia } from "@/components/editar-duracao-ausencia";
 import type { ActionResult } from "@/lib/constants";
 import { AjudaDaTela } from "@/components/ajuda-da-tela";
+
+// Rótulos aqui, e não de lib/configuracao-avisos.ts: aquele módulo importa o
+// banco, e isto roda no navegador.
+const TIPOS_AVISO = [
+  { tipo: "ferias", label: "Férias" },
+  { tipo: "documentos", label: "Documentos" },
+  { tipo: "ausencias", label: "Ausências" },
+  { tipo: "ponto", label: "Ponto" },
+] as const;
 
 type Ferias = {
   id: string;
@@ -37,6 +49,9 @@ type Ausencia = {
   dataFim: Date;
   dias: number;
   abonada: boolean;
+  periodo: string | null;
+  horaInicio: string | null;
+  horaFim: string | null;
   observacoes: string | null;
   registradoPorNome: string | null;
   createdAt: Date;
@@ -89,6 +104,9 @@ type TratamentoPonto = {
   origem: string;
   tipoMarcacao: string | null;
   horaSolicitada: string | null;
+  periodo: string | null;
+  horaInicio: string | null;
+  horaFim: string | null;
   createdAt: Date;
   arquivo: { id: string; nome: string; tamanhoBytes: number } | null;
   colaborador: { nome: string; setor: { nome: string }; empresa: { nome: string } };
@@ -124,12 +142,15 @@ export function AprovacoesView({
   documentos,
   decididasRecentes,
   tratamentosPonto,
+  avisos,
 }: {
   ferias: Ferias[];
   ausencias: Ausencia[];
   documentos: Documento[];
   decididasRecentes: Decidida[];
   tratamentosPonto: TratamentoPonto[];
+  /** Quais decisões avisam o colaborador (Configuração → Lembretes). */
+  avisos: AvisosDeDecisao;
 }) {
   const router = useRouter();
 
@@ -160,8 +181,9 @@ export function AprovacoesView({
         f.observacoes,
         `Solicitado por ${f.solicitadoPorNome ?? "—"} em ${formatarDataHoraBrasilia(f.createdAt)}`,
       ],
-      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string) =>
-        feito(await decidirFerias(f.empresaId, f.id, decisao, motivo)),
+      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string, naoAvisar?: boolean) =>
+        feito(await decidirFerias(f.empresaId, f.id, decisao, motivo, naoAvisar)),
+      podeAvisar: avisos.ferias,
     })),
     // Chegou do portal e ainda não passou por ninguém. Abrir o anexo é o
     // trabalho: o que o colaborador digitou pode não bater com a foto.
@@ -196,12 +218,13 @@ export function AprovacoesView({
       rotuloReprovar: "Devolver",
       // Devolver sem dizer o porquê faz a pessoa reenviar a mesma foto.
       motivoObrigatorio: true,
-      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string) =>
+      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string, naoAvisar?: boolean) =>
         feito(
           decisao === "APROVADA"
             ? await conferirDocumento(d.empresaId, d.id)
-            : await devolverDocumento(d.empresaId, d.id, motivo ?? ""),
+            : await devolverDocumento(d.empresaId, d.id, motivo ?? "", naoAvisar),
         ),
+      podeAvisar: avisos.documentos,
     })),
     ...ausencias.map((a) => ({
       id: a.id,
@@ -211,7 +234,7 @@ export function AprovacoesView({
       quem: a.colaborador.nome,
       quemHref: `/rh/${a.empresaId}/colaboradores/${a.colaboradorId}`,
       contexto: contexto(a.colaborador.setor.nome, a.colaborador.empresa.nome),
-      oQue: `${formatarData(a.dataInicio)} a ${formatarData(a.dataFim)} · ${a.dias} dia(s)${a.abonada ? " · abonada" : " · não abonada"}`,
+      oQue: `${formatarData(a.dataInicio)} a ${formatarData(a.dataFim)} · ${rotuloDuracao(a, a.dias)}${a.abonada ? " · abonada" : " · não abonada"}`,
       detalhes: [
         a.observacoes,
         `Registrado por ${a.registradoPorNome ?? "—"} em ${formatarDataHoraBrasilia(a.createdAt)}`,
@@ -220,8 +243,11 @@ export function AprovacoesView({
         ? { href: `/api/rh/${a.empresaId}/arquivos/${a.arquivo.id}`, nome: a.arquivo.nome }
         : null,
       rotuloAprovar: "Validar",
-      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string) =>
-        feito(await decidirAusencia(a.empresaId, a.id, decisao, motivo)),
+      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string, naoAvisar?: boolean) =>
+        feito(await decidirAusencia(a.empresaId, a.id, decisao, motivo, naoAvisar)),
+      podeAvisar: avisos.ausencias,
+      // O atestado que veio da Caixa de documentos chega como dia inteiro.
+      extra: <EditarDuracaoAusencia empresaId={a.empresaId} ausencia={a} />,
     })),
     ...tratamentosPonto.map((t) => ({
       id: t.id,
@@ -234,7 +260,9 @@ export function AprovacoesView({
       oQue: `Ocorrência em ${formatarData(t.dataFato)}${
         t.tipoMarcacao && t.horaSolicitada
           ? ` — ${tipoMarcacaoLabel(t.tipoMarcacao)} às ${t.horaSolicitada}`
-          : ""
+          : t.periodo
+            ? ` — ${rotuloDuracao(t)}`
+            : ""
       }`,
       detalhes: [
         t.motivo,
@@ -251,15 +279,17 @@ export function AprovacoesView({
       // caracteres de qualquer forma.
       motivoObrigatorio: true,
       rotuloReprovar: "Rejeitar",
-      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string) =>
+      onDecidir: async (decisao: "APROVADA" | "REPROVADA", motivo?: string, naoAvisar?: boolean) =>
         feito(
           await decidirTratamentoPonto({
             empresaId: t.empresaId,
             tratamentoId: t.id,
             decisao: decisao === "APROVADA" ? "APROVADO" : "REJEITADO",
             motivoDecisao: motivo,
+            naoAvisar,
           }),
         ),
+      podeAvisar: avisos.ponto,
     })),
   ].sort((a, b) => a.desde.getTime() - b.desde.getTime());
 
@@ -320,7 +350,12 @@ export function AprovacoesView({
                 Recusa sempre pede motivo
               </h2>
               <p className="mt-1.5 text-[13px] text-muted-foreground">
-                O motivo vai para o colaborador pelo Telegram e fica na trilha de auditoria.
+                O motivo fica na trilha de auditoria e só vai ao colaborador, pelo Telegram, nos tipos
+                ligados em Configuração → Lembretes{" "}
+                {TIPOS_AVISO.some((t) => avisos[t.tipo])
+                  ? `(hoje: ${TIPOS_AVISO.filter((t) => avisos[t.tipo]).map((t) => t.label.toLowerCase()).join(", ")})`
+                  : "(hoje, nenhum)"}
+                .
                 Documento devolvido apaga o arquivo e pede reenvio; ajuste de ponto rejeitado
                 precisa dizer o que corrigir. Aprovar é um clique.
               </p>

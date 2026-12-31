@@ -94,7 +94,7 @@ const base: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" | "cobranca"> = {
   rankingSetores: [{ nome: "Vendas", ativos: 30, saidas12m: 15, turnover12mPct: 45, pedidos: 9, dispensasEmpresa: 6, custo: 60000 }],
   rankingGestores: [{ nome: "Rogério", ativos: 20, saidas12m: 12, turnover12mPct: 52, pedidos: 7, dispensasEmpresa: 5, custo: 48000 }],
   limitePct: 15, metaPct: 10,
-  pendencias: [{ rotulo: "Férias vencidas", total: 7 }],
+  pendencias: [{ rotulo: "Férias a programar ou em dobra", total: 7 }],
   sinais: { criticos: 1, altos: 4, atencao: 2, parados: 3 },
   vagasAbertas: { vagas: 3, posicoes: 5 },
   enps: { geral: { score: -12, respostas: 60, zona: "Crítica" }, pesquisas: 4 },
@@ -120,7 +120,7 @@ ok(pontos.some((x) => x.includes("9 a mais")), "compara com o mês anterior");
 ok(pontos.some((x) => x.includes("a pedido")), "aponta maioria a pedido");
 ok(pontos.some((x) => x.includes("antes de 90 dias")), "aponta contratação errada");
 ok(pontos.some((x) => x.includes("eNPS negativo")), "aponta eNPS negativo");
-ok(pontos.some((x) => x.includes("férias vencidas")), "aponta férias vencidas");
+ok(pontos.some((x) => x.includes("férias em dobra ou perto do prazo")), "aponta férias perto da dobra");
 ok(pontos.some((x) => x.startsWith("Perda de bons desempenhos: 1 pessoa saiu") && x.includes("Paula Lima (Vendas, nota 4,5, potencial alto)")), "aponta a perda de bom desempenho, com nome");
 ok(pontos.some((x) => x.startsWith("Absenteísmo de 4,2%") && x.includes("2% no mês anterior")), "aponta absenteísmo acima de 3%, com o mês anterior");
 ok(pontos.some((x) => x.includes("Quadro crescendo mais que o negócio em 2026") && x.includes("12%") && x.includes("5%")), "aponta quadro crescendo mais que o faturamento");
@@ -192,7 +192,7 @@ const reuniao = plano.find((x) => x.chave === "reuniao-gerentes")!;
 ok(reuniao.responsavel === "Diretoria" && reuniao.prazo === "até 08/01/2027", `reunião de gerentes em 7 dias (${reuniao.prazo})`);
 ok(plano.some((x) => x.acao.startsWith("Conversa individual com Rogério")), "ação individual com o gestor acima do limite");
 ok(plano.some((x) => x.acao.includes("30, 60 e 90 dias")), "ação de contratação errada");
-ok(plano.some((x) => x.acao.includes("férias vencidas") && x.prazo === "até 16/01/2027"), "ação de férias vencidas em 15 dias");
+ok(plano.some((x) => x.acao.includes("em dobra ou perto do prazo") && x.prazo === "até 16/01/2027"), "ação de férias em 15 dias");
 ok(plano.some((x) => x.acao.includes("Central de Sinais")), "ação para os sinais parados");
 ok(["bons-desempenhos", "absenteismo", "quadro-negocio"].every((c) => plano.some((x) => x.chave === c)), "plano ganha as ações de bons desempenhos, absenteísmo e quadro contra o negócio");
 const verde = planoDeAcao({ ...base, placar: { ...base.placar, faixa: "verde" }, rankingGestores: [], pedidosNoMes: 0, contratacao12m: { ...base.contratacao12m, saidasAte90: 0 }, enps: { geral: null, pesquisas: 0 }, pendencias: [], sinais: { criticos: 0, altos: 0, atencao: 0, parados: 0 }, semCausaNoMes: 0, indicadores: indicadoresNeutros }, new Date());

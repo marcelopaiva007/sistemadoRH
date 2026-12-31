@@ -1,10 +1,15 @@
 import { empresasVisiveis, requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { prisma } from "@/lib/prisma";
-import { calcularFerias, emRiscoDeDobra, type PeriodoAquisitivo } from "@/lib/ferias";
+import { calcularFerias, type PeriodoAquisitivo } from "@/lib/ferias";
 import {
-  SELECT_AUSENCIAS_PARA_FERIAS,
-  WHERE_AUSENCIAS_PARA_FERIAS,
-} from "@/lib/ferias-clt";
+  linhasDoQuadro,
+  porUrgencia,
+  SELECT_FERIAS_CARTEIRA,
+  situacaoNaCarteira,
+  type LinhaQuadro,
+} from "@/lib/ferias-carteira";
+import { FAIXAS, piorFaixa, type Faixa } from "@/lib/ferias-faixas";
+import { faixasDeFerias } from "@/lib/configuracao-avisos";
 import {
   calcularPassivoFerias,
   resumirOrigemDoHistorico,
@@ -50,15 +55,20 @@ export type LinhaFerias = {
   emCurso: PeriodoAquisitivo | null;
   saldoTotal: number;
   semHistorico: boolean;
+  /** Última data para gozar todo o saldo do período mostrado sem pagar em dobro. */
+  comecarAte: Date | null;
+  /** Dias a pagar em dobro, somados todos os períodos que passaram do prazo. */
+  diasEmDobro: number;
   /**
-   * MESMA regra do cartão "Férias vencidas" da tela de Pendências
-   * (lib/pendencias.ts) — `emRiscoDeDobra` em lib/ferias.ts: período
-   * aquisitivo fechado sem os 30 dias marcados dentro do concessivo, já
-   * vencido ou a 60 dias ou menos de vencer. O cartão navega para cá com
-   * filtro=RISCO_DOBRA, e a lista tem que bater com o número dele — pessoa a
-   * pessoa.
+   * A faixa mais grave entre os períodos da pessoa — a MESMA conta do cartão de
+   * férias em Pendências (lib/pendencias.ts), pessoa a pessoa. Nulo: não é
+   * pendência.
    */
-  riscoDobra: boolean;
+  faixa: Faixa | null;
+  /** Revisão mais próxima entre os períodos em análise. */
+  emAnaliseAte: Date | null;
+  /** O período mostrado está completo e ainda no prazo. */
+  vencida: boolean;
 };
 
 /** Passivo por pessoa SEM as colunas de dinheiro — ver nota de privacidade acima. */
@@ -98,7 +108,7 @@ export default async function FeriasPage({
 
   const hoje = hojeUTC();
 
-  const [colaboradores, solicitacoes, empresas] = await Promise.all([
+  const [colaboradores, solicitacoes, empresas, faixas] = await Promise.all([
     // `select` explícito, nunca `include`: o que sai daqui é serializado no HTML.
     // `salarioBase` entra porque a provisão precisa dele, e sai antes de chegar
     // ao Client Component — ver a nota de privacidade no topo.
@@ -115,26 +125,11 @@ export default async function FeriasPage({
         salarioBase: true,
         empresa: { select: { nome: true } },
         setor: { select: { nome: true } },
-        ferias: {
-          where: { status: { in: ["APROVADA", "PENDENTE"] } },
-          // dataInicio/dataFim existem para `riscoDobra`: gozo marcado depois
-          // do fim do concessivo não cobre o período (art. 137).
-          select: {
-            periodoAquisitivoInicio: true,
-            dias: true,
-            diasAbono: true,
-            status: true,
-            dataInicio: true,
-            dataFim: true,
-            // v1.232.0: dobra já paga não conta mais como risco.
-            dobraPagaEm: true,
-          },
-        },
-        // Faltas injustificadas (art. 130) e afastamentos do INSS (art. 133)
-        // mudam o direito do período — 26/11/2026. Saldo, passivo e risco de
-        // dobra usam as MESMAS ausências; Pendências também (lib/pendencias.ts).
-        // Ficam no servidor: o que desce é só o período já calculado.
-        ausencias: { where: WHERE_AUSENCIAS_PARA_FERIAS, select: SELECT_AUSENCIAS_PARA_FERIAS },
+        feriasConferidasEm: true,
+        // Férias, ausências, análises e "ciente": a mesma busca do Dashboard e
+        // de Pendências (lib/ferias-carteira.ts). Ficam no servidor — o que
+        // desce é só o período já calculado.
+        ...SELECT_FERIAS_CARTEIRA,
       },
     }),
     // Sem filtro de status nem de colaborador ativo: aqui a pergunta não é
@@ -151,6 +146,7 @@ export default async function FeriasPage({
       where: { id: { in: escopo } },
       select: { nome: true, marca: { select: { nome: true } } },
     }),
+    faixasDeFerias(),
   ]);
 
   const paraPassivo: ColaboradorParaPassivo[] = colaboradores.map((c) => ({
@@ -162,25 +158,31 @@ export default async function FeriasPage({
     salarioBase: c.salarioBase,
     solicitacoes: c.ferias,
     ausencias: c.ausencias,
+    feriasConferidasEm: c.feriasConferidasEm,
   }));
 
   const passivo = calcularPassivoFerias(paraPassivo, hoje);
   const programacao = resumirProgramacaoFerias(solicitacoes, hoje);
   const origem = resumirOrigemDoHistorico(solicitacoes);
 
-  // `riscoDobra` usa `emRiscoDeDobra` (lib/ferias.ts), a MESMA função que o
-  // cartão "Férias vencidas" de Pendências (lib/pendencias.ts) chama: o
-  // número do cartão e a lista que ele abre contam as mesmas pessoas. Até
-  // 26/11/2026 eram duas cópias de "nenhuma férias aprovada no último ano".
   const linhas: LinhaFerias[] = [];
+  const quadro: LinhaQuadro[] = [];
   for (const c of colaboradores) {
     if (!c.dataAdmissao) continue;
     const resumo = calcularFerias(c.dataAdmissao, c.ferias, hoje, c.ausencias);
-    // O período que o RH precisa resolver primeiro: o mais perto do limite
-    // entre os que ainda têm saldo.
-    const critico = resumo.periodos
-      .filter((p) => p.status !== "EM_CURSO" && p.saldo > 0)
-      .sort((a, b) => a.diasAteLimite - b.diasAteLimite)[0];
+    const situacoes = situacaoNaCarteira(c, faixas, hoje);
+    quadro.push(...linhasDoQuadro(c, situacoes));
+
+    // O período que o RH precisa resolver primeiro: o da faixa mais grave; sem
+    // pendência, o que tem de começar antes. Em análise só aparece quando é o
+    // único em aberto.
+    const abertos = situacoes.filter((s) => s.aProgramar > 0);
+    const ordem = (s: (typeof abertos)[number]) =>
+      s.emAnaliseAte ? FAIXAS.length + 1 : s.faixa ? FAIXAS.indexOf(s.faixa) : FAIXAS.length;
+    const critico = [...abertos].sort(
+      (a, b) => ordem(a) - ordem(b) || (a.comecarAte?.getTime() ?? 0) - (b.comecarAte?.getTime() ?? 0),
+    )[0];
+    const revisoes = situacoes.flatMap((s) => (s.emAnaliseAte ? [s.emAnaliseAte] : []));
 
     linhas.push({
       colaboradorId: c.id,
@@ -189,18 +191,22 @@ export default async function FeriasPage({
       empresa: c.empresa.nome,
       setor: c.setor.nome,
       admissao: c.dataAdmissao.toISOString(),
-      periodo: critico ?? null,
+      periodo: critico?.periodo ?? null,
       emCurso: resumo.periodos.find((p) => p.status === "EM_CURSO") ?? null,
       saldoTotal: resumo.saldoDisponivel,
       // Mais de um período adquirido e nenhuma férias registrada é quase sempre
-      // buraco de cadastro, não alguém que nunca saiu de férias — a base nasceu
-      // sem histórico de gozo. A tela separa os dois casos para o número de
-      // "vencidas" não nascer inflado. A regra mora em lib/ferias-passivo.ts
-      // para tela e consolidado nunca discordarem sobre quem é "sem histórico".
-      semHistorico: semHistoricoDeFerias(c.ferias, resumo.periodos),
-      riscoDobra: emRiscoDeDobra(c.dataAdmissao, c.ferias, hoje, undefined, c.ausencias),
+      // buraco de cadastro, não alguém que nunca saiu de férias. Desde a
+      // v1.233.0 é aviso informativo em "Passivo & panorama", não situação da
+      // fila. A regra mora em lib/ferias-passivo.ts.
+      semHistorico: semHistoricoDeFerias(c.ferias, resumo.periodos, c.feriasConferidasEm),
+      comecarAte: critico?.comecarAte ?? null,
+      diasEmDobro: situacoes.filter((x) => x.faixa === "EM_DOBRA").reduce((t, x) => t + x.aProgramar, 0),
+      faixa: piorFaixa(situacoes),
+      emAnaliseAte: revisoes.length > 0 ? new Date(Math.min(...revisoes.map((d) => d.getTime()))) : null,
+      vencida: !!critico && critico.periodo.diasAteLimite >= 0,
     });
   }
+  quadro.sort(porUrgencia);
 
   const passivoNaTela: PassivoNaTela = {
     ...passivo,
@@ -234,6 +240,8 @@ export default async function FeriasPage({
     <FeriasView
       empresaId={empresaId}
       linhas={linhas}
+      quadro={quadro}
+      faixas={faixas}
       passivo={passivoNaTela}
       programacao={programacao}
       origem={origem}

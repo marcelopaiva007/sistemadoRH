@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,7 +19,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Indicador } from "@/components/indicador";
 import { Paginacao } from "@/components/paginacao";
 import { usePaginacao } from "@/lib/use-paginacao";
-import { DIAS_FERIAS_POR_PERIODO, STATUS_PERIODO_BADGE, type StatusPeriodo } from "@/lib/ferias";
+import { DIAS_FERIAS_POR_PERIODO } from "@/lib/ferias";
+import { FAIXAS, type Faixa, type FaixasFerias } from "@/lib/ferias-faixas";
+import type { LinhaQuadro } from "@/lib/ferias-carteira";
+import { BadgeFaixa, QuadroFerias } from "@/components/quadro-ferias";
 import type { OrigemHistorico, ProgramacaoFerias, ValorEmReais } from "@/lib/ferias-passivo";
 import { formatarReais } from "@/lib/constants-beneficios";
 import { formatarData } from "@/lib/datas";
@@ -41,23 +43,22 @@ import { AjudaDaTela } from "@/components/ajuda-da-tela";
 
 const FILTROS = [
   { chave: "TODOS", rotulo: "Todos" },
-  // A MESMA conta do cartão "Férias vencidas" da tela de Pendências
-  // (`emRiscoDeDobra`, lib/ferias.ts): período aquisitivo fechado sem os dias
-  // de direito (30, ou menos pelo art. 130 desde 26/11/2026) marcados dentro do concessivo, já vencido ou a 60 dias ou menos de
-  // vencer. O cartão navega pra cá com filtro=RISCO_DOBRA e a lista bate
-  // pessoa a pessoa com o número dele. Desde 26/11/2026 quem gozou há 13
-  // meses e ainda tem prazo não aparece mais aqui.
-  { chave: "RISCO_DOBRA", rotulo: "Risco de dobra" },
-  { chave: "VENCIDO", rotulo: "Vencidas" },
-  { chave: "VENCENDO", rotulo: "Vencendo" },
-  { chave: "DISPONIVEL", rotulo: "Disponíveis" },
-  { chave: "SEM_HISTORICO", rotulo: "Sem histórico" },
+  // A MESMA conta do cartão "Férias a programar" da tela de Pendências
+  // (lib/ferias-faixas.ts): o cartão abre aqui com filtro=PENDENCIAS e a lista
+  // bate pessoa a pessoa com o número dele.
+  { chave: "PENDENCIAS", rotulo: "Pendências" },
+  { chave: "EM_DOBRA", rotulo: "Em dobra" },
+  { chave: "URGENTE", rotulo: "Urgente" },
+  { chave: "PROGRAMAR", rotulo: "Programar" },
+  { chave: "PLANEJAR", rotulo: "Planejar" },
+  { chave: "VENCIDAS", rotulo: "Vencidas (no prazo)" },
+  { chave: "EM_ANALISE", rotulo: "Em análise" },
 ] as const;
 
 type Filtro = (typeof FILTROS)[number]["chave"];
 
 const ORDENS = [
-  { chave: "PRAZO", rotulo: "Prazo legal (mais urgente)" },
+  { chave: "PRAZO", rotulo: "Começar até (mais urgente)" },
   { chave: "SALDO", rotulo: "Saldo em dias" },
   { chave: "NOME", rotulo: "Nome" },
 ] as const;
@@ -107,6 +108,8 @@ const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um :
 export function FeriasView({
   empresaId,
   linhas,
+  quadro,
+  faixas,
   passivo,
   programacao,
   origem,
@@ -114,15 +117,18 @@ export function FeriasView({
 }: {
   empresaId: string;
   linhas: LinhaFerias[];
+  quadro: LinhaQuadro[];
+  faixas: FaixasFerias;
   passivo: PassivoNaTela;
   programacao: ProgramacaoFerias;
   origem: OrigemHistorico;
   escopo: { cnpjs: number; marcas: string[] };
 }) {
-  // ?filtro=VENCIDO abre direto na aba "Vencidas" — é como o cartão "Férias
-  // vencidas" da tela de Pendências chega aqui já listando quem ele contou.
+  // ?filtro=PENDENCIAS é como o cartão da tela de Pendências chega aqui já
+  // listando quem ele contou. RISCO_DOBRA é o nome antigo desse filtro: links
+  // salvos continuam abrindo a mesma coisa.
   const searchParams = useSearchParams();
-  const filtroDaUrl = searchParams.get("filtro");
+  const filtroDaUrl = searchParams.get("filtro") === "RISCO_DOBRA" ? "PENDENCIAS" : searchParams.get("filtro");
   const filtroInicial: Filtro = FILTROS.some((f) => f.chave === filtroDaUrl)
     ? (filtroDaUrl as Filtro)
     : "TODOS";
@@ -131,16 +137,16 @@ export function FeriasView({
   const [ordem, setOrdem] = useState<Ordem>("PRAZO");
   const [busca, setBusca] = useState("");
 
-  const contagem = useMemo(() => {
-    const conta = (s: StatusPeriodo) =>
-      linhas.filter((l) => l.periodo?.status === s && !l.semHistorico).length;
-    return {
-      vencidas: conta("VENCIDO"),
-      vencendo: conta("VENCENDO"),
-      disponiveis: conta("DISPONIVEL"),
-      semHistorico: linhas.filter((l) => l.semHistorico).length,
-    };
-  }, [linhas]);
+  const contagem = useMemo(
+    () => ({
+      porFaixa: Object.fromEntries(FAIXAS.map((f) => [f, linhas.filter((l) => l.faixa === f).length])) as Record<
+        Faixa,
+        number
+      >,
+      semHistorico: linhas.filter((l) => l.semHistorico),
+    }),
+    [linhas],
+  );
 
   // Setor é tabela POR EMPRESA: com o recorte no grupo, "Comercial" existe seis
   // vezes com ids diferentes, e "Recursos Humanos"/"RECURSOS HUMANOS" coexistem
@@ -170,10 +176,11 @@ export function FeriasView({
     const termo = busca.trim().toLowerCase();
     return linhas
       .filter((l) => {
-        if (filtro === "SEM_HISTORICO") return l.semHistorico;
-        if (filtro === "RISCO_DOBRA") return l.riscoDobra;
-        if (filtro !== "TODOS") return l.periodo?.status === filtro && !l.semHistorico;
-        return true;
+        if (filtro === "TODOS") return true;
+        if (filtro === "PENDENCIAS") return l.faixa !== null;
+        if (filtro === "VENCIDAS") return l.vencida;
+        if (filtro === "EM_ANALISE") return l.emAnaliseAte !== null;
+        return l.faixa === filtro;
       })
       .filter((l) => setor === TODOS_OS_SETORES || normalizarTexto(l.setor) === setor)
       .filter(
@@ -186,11 +193,11 @@ export function FeriasView({
       .sort((a, b) => {
         if (ordem === "NOME") return a.nome.localeCompare(b.nome, "pt-BR");
         if (ordem === "SALDO") return b.saldoTotal - a.saldoTotal || a.nome.localeCompare(b.nome, "pt-BR");
-        // Padrão: quem está mais perto (ou mais além) do limite legal primeiro —
-        // é o prazo que decide a ordem de trabalho do DP, não o alfabeto. Quem
-        // não tem período com saldo vai para o fim, nunca para o topo.
-        const da = a.periodo?.diasAteLimite ?? Number.MAX_SAFE_INTEGER;
-        const db = b.periodo?.diasAteLimite ?? Number.MAX_SAFE_INTEGER;
+        // Padrão: quem precisa começar antes — é a data que decide a ordem de
+        // trabalho do DP, não o alfabeto. Quem não tem o que programar vai para
+        // o fim, nunca para o topo.
+        const da = a.comecarAte?.getTime() ?? Number.MAX_SAFE_INTEGER;
+        const db = b.comecarAte?.getTime() ?? Number.MAX_SAFE_INTEGER;
         return da - db || a.nome.localeCompare(b.nome, "pt-BR");
       });
   }, [linhas, filtro, setor, ordem, busca]);
@@ -232,9 +239,9 @@ export function FeriasView({
           <AjudaDaTela modulo="ferias" />
         </div>
         <p className="text-sm text-muted-foreground">
-          Quem tem férias a vencer, vencidas ou saldo disponível. O prazo de gozo é de 12 meses após o
-          fim do período aquisitivo — passando disso o pagamento é em dobro (CLT art. 137). O saldo
-          já desconta as faltas injustificadas (art. 130) e o afastamento pelo INSS acima de 6 meses
+          Férias vencidas são as do período completo, com 12 meses de prazo para gozar; passando disso
+          estão em dobro (CLT art. 137). Viram pendência conforme se aproxima o &quot;Começar
+          até&quot;, a última data para gozar todo o saldo no prazo. O saldo já desconta as faltas injustificadas (art. 130) e o afastamento pelo INSS acima de 6 meses
           (art. 133).
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -257,57 +264,35 @@ export function FeriasView({
         </TabsList>
 
         <TabsContent value="fila" className="space-y-6 pt-4">
+          <QuadroFerias linhas={quadro} onde="ferias" />
+
           {/* --- Fila por pessoa -------------------------------------------- */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Indicador
-              rotulo="Vencidas confirmadas"
-              valor={contagem.vencidas}
-              complemento={
-                passivo.vencido.pessoasSemHistorico > 0
-                  ? `+${passivo.vencido.pessoasSemHistorico} com período vencido e sem histórico`
-                  : "com histórico de gozo registrado"
-              }
-              estado={contagem.vencidas > 0 ? "alerta" : "padrao"}
+              rotulo={`Planejar (${faixas.planejar} dias)`}
+              valor={contagem.porFaixa.PLANEJAR}
+              complemento="antes de Começar até"
+              estado={contagem.porFaixa.PLANEJAR > 0 ? "atencao" : "padrao"}
             />
             <Indicador
-              rotulo="Vencendo em 90 dias"
-              valor={contagem.vencendo}
-              estado={contagem.vencendo > 0 ? "atencao" : "padrao"}
+              rotulo={`Programar (${faixas.programar} dias)`}
+              valor={contagem.porFaixa.PROGRAMAR}
+              complemento="exige ação"
+              estado={contagem.porFaixa.PROGRAMAR > 0 ? "atencao" : "padrao"}
             />
-            <Indicador rotulo="Com saldo disponível" valor={contagem.disponiveis} />
             <Indicador
-              rotulo="Sem histórico"
-              valor={contagem.semHistorico}
-              complemento="conferir antes de cobrar"
-              estado={contagem.semHistorico > 0 ? "atencao" : "padrao"}
+              rotulo={`Urgente (${faixas.urgente} dias)`}
+              valor={contagem.porFaixa.URGENTE}
+              complemento="risco de dobra"
+              estado={contagem.porFaixa.URGENTE > 0 ? "alerta" : "padrao"}
+            />
+            <Indicador
+              rotulo="Em dobra"
+              valor={contagem.porFaixa.EM_DOBRA}
+              complemento="passou do Gozar até com saldo"
+              estado={contagem.porFaixa.EM_DOBRA > 0 ? "alerta" : "padrao"}
             />
           </div>
-
-          {contagem.semHistorico > 0 && (
-            <Alert>
-              <TriangleAlert />
-              <AlertDescription>
-                <b>
-                  {contagem.semHistorico} colaborador(es) não têm nenhuma férias registrada e já
-                  passaram do primeiro período aquisitivo
-                </b>{" "}
-                — carregam {passivo.semHistorico.dias} dos {passivo.diasTotais} dias de saldo do
-                recorte. Se de fato nunca gozaram, o passivo da aba ao lado é maior do que parece; se
-                o histórico não foi importado, está inflado. Não dá para saber pelo dado: a base foi
-                importada sem o histórico de gozo. Enquanto não forem conferidos, esses não entram na
-                conta de &quot;vencidas confirmadas&quot;. Para corrigir, abra a ficha da pessoa e
-                lance as férias já gozadas no cartão de Férias.
-                {passivo.semHistorico.semRegistroAlgum > contagem.semHistorico && (
-                  <>
-                    {" "}
-                    No recorte inteiro são {passivo.semHistorico.semRegistroAlgum} ativos sem
-                    registro nenhum — os demais ainda não fecharam 12 meses de casa, então não têm
-                    período adquirido nem saldo.
-                  </>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
 
           {origem.aviso && (
             <Alert>
@@ -338,9 +323,8 @@ export function FeriasView({
             <CardHeader>
               <CardTitle>Situação por colaborador</CardTitle>
               <CardDescription>
-                Ordenada pelo prazo legal: quem está mais perto do limite (ou já passou) aparece
-                primeiro. O período mostrado é o mais próximo do limite entre os que ainda têm
-                saldo. Clique no nome para abrir a ficha, programar férias ou lançar as que já foram
+                Ordenada por &quot;Começar até&quot;: quem precisa sair antes aparece primeiro. O
+                período mostrado é o mais urgente entre os que ainda têm saldo. Clique no nome para abrir a ficha, programar férias ou lançar as que já foram
                 gozadas.
               </CardDescription>
             </CardHeader>
@@ -416,6 +400,7 @@ export function FeriasView({
                         <TableHead>Setor</TableHead>
                         <TableHead>Período aquisitivo</TableHead>
                         <TableHead>Gozar até</TableHead>
+                        <TableHead>Começar até</TableHead>
                         <TableHead className="text-right">Saldo</TableHead>
                         <TableHead>Situação</TableHead>
                         <TableHead>Próximo período</TableHead>
@@ -425,7 +410,7 @@ export function FeriasView({
                     <TableBody>
                       {visiveisNaPagina.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
+                          <TableCell colSpan={10} className="py-8 text-center text-muted-foreground">
                             Nenhum colaborador nesta situação.
                           </TableCell>
                         </TableRow>
@@ -459,20 +444,25 @@ export function FeriasView({
                           <TableCell className="tabular-nums">
                             {l.periodo ? formatarData(l.periodo.limiteConcessivo) : "—"}
                           </TableCell>
+                          <TableCell className="tabular-nums">
+                            {l.faixa === "EM_DOBRA" ? "já passou" : formatarData(l.comecarAte)}
+                          </TableCell>
                           <TableCell className="text-right tabular-nums">{l.saldoTotal}</TableCell>
                           <TableCell>
-                            {l.semHistorico ? (
-                              <Badge variant="outline">Sem histórico</Badge>
-                            ) : !l.periodo ? (
-                              <Badge variant="outline">Em dia</Badge>
-                            ) : l.periodo.status === "VENCIDO" ? (
-                              <Badge variant="destructive">
-                                Vencida há {Math.abs(l.periodo.diasAteLimite)} d
-                              </Badge>
-                            ) : l.periodo.status === "VENCENDO" ? (
-                              <Badge variant="secondary">Vence em {l.periodo.diasAteLimite} d</Badge>
+                            {l.faixa ? (
+                              <BadgeFaixa
+                                faixa={l.faixa}
+                                sufixo={l.faixa === "EM_DOBRA" ? ` · ${l.diasEmDobro} d em dobro` : ""}
+                              />
+                            ) : l.vencida ? (
+                              <Badge variant="secondary">Vencida</Badge>
                             ) : (
-                              <StatusBadge status={l.periodo.status} map={STATUS_PERIODO_BADGE} />
+                              !l.emAnaliseAte && <Badge variant="outline">Em dia</Badge>
+                            )}
+                            {l.emAnaliseAte && (
+                              <Badge variant="outline" className="ml-1">
+                                Em análise até {formatarData(l.emAnaliseAte)}
+                              </Badge>
                             )}
                           </TableCell>
                           <TableCell>
@@ -520,6 +510,45 @@ export function FeriasView({
         </TabsContent>
 
         <TabsContent value="passivo" className="space-y-6 pt-4">
+          {contagem.semHistorico.length > 0 && (
+            <Alert>
+              <Info />
+              <AlertDescription>
+                <b>
+                  {contagem.semHistorico.length} colaborador(es) não têm nenhuma férias registrada e já
+                  passaram do primeiro período aquisitivo
+                </b>{" "}
+                — carregam {passivo.semHistorico.dias} dos {passivo.diasTotais} dias de saldo do
+                recorte. Se de fato nunca gozaram, o passivo da aba ao lado é maior do que parece; se
+                o histórico não foi importado, está inflado. Não dá para saber pelo dado: a base foi
+                importada sem o histórico de gozo. É só um aviso para conferir a base: não conta como
+                pendência. Para tirar alguém daqui, abra a ficha e use &quot;Conciliar saldo
+                atual&quot; (vale mesmo com o saldo cheio) ou lance as férias já gozadas.
+                {passivo.semHistorico.semRegistroAlgum > contagem.semHistorico.length && (
+                  <>
+                    {" "}
+                    No recorte inteiro são {passivo.semHistorico.semRegistroAlgum} ativos sem
+                    registro nenhum — os demais ainda não fecharam 12 meses de casa, então não têm
+                    período adquirido nem saldo.
+                  </>
+                )}
+                <span className="mt-2 block">
+                  {contagem.semHistorico.map((l, i) => (
+                    <span key={l.colaboradorId}>
+                      {i > 0 && ", "}
+                      <Link
+                        href={`/rh/${l.empresaId}/colaboradores/${l.colaboradorId}?tab=ferias`}
+                        className="underline underline-offset-2"
+                      >
+                        {l.nome}
+                      </Link>
+                    </span>
+                  ))}
+                </span>
+              </AlertDescription>
+            </Alert>
+          )}
+
           {/* --- Passivo -----------------------------------------------------
               Dias e reais em blocos separados de propósito: nem todo dia de
               saldo vira real, e uma coluna só somaria os dois tipos de
@@ -557,7 +586,7 @@ export function FeriasView({
                   }
                 />
                 <Indicador
-                  rotulo="Vencidas (art. 137)"
+                  rotulo="Em dobra (art. 137)"
                   valor={`${passivo.vencido.dias} dias`}
                   complemento={`${plural(passivo.vencido.pessoas, "pessoa", "pessoas")}${
                     passivo.vencido.pessoasSemHistorico > 0
@@ -567,11 +596,11 @@ export function FeriasView({
                   estado={passivo.vencido.dias > 0 ? "alerta" : "padrao"}
                 />
                 <Indicador
-                  rotulo="Exposição vencida"
+                  rotulo="Exposição em dobra"
                   valor={emReaisComSaldo(passivo.vencido.dias, vencidoGrupo)}
                   complemento={
                     passivo.vencido.dias === 0
-                      ? "nenhuma férias vencida no recorte"
+                      ? "nenhuma férias em dobra no recorte"
                       : vencidoEmDobro === null
                         ? "sem salário cadastrado para valorar estes dias"
                         : `em dobro: ${formatarReais(vencidoEmDobro)}${
@@ -593,7 +622,7 @@ export function FeriasView({
                         <TableHead className="text-right">Ativos</TableHead>
                         <TableHead className="text-right">Saldo (dias)</TableHead>
                         <TableHead className="text-right">Provisão (R$)</TableHead>
-                        <TableHead className="text-right">Vencidas (dias)</TableHead>
+                        <TableHead className="text-right">Em dobra (dias)</TableHead>
                         <TableHead className="text-right">Exposição (R$)</TableHead>
                         <TableHead className="text-right">Com salário</TableHead>
                       </TableRow>
@@ -747,7 +776,7 @@ export function FeriasView({
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {plural(passivo.fila.pessoas, "pessoa atinge", "pessoas atingem")} o limite legal
-                  dentro da janela e ainda dá para agendar sem pagamento em dobro. Quem já venceu não
+                  dentro da janela e ainda dá para agendar sem pagamento em dobro. Quem já está em dobra não
                   entra nesta conta — está no bloco de cima.
                 </p>
               </div>

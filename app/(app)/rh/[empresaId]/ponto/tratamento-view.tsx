@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { registrarTratamentoPonto, decidirTratamentoPonto } from "@/app/actions/rh-ponto";
 import { dataDoFormulario, formatarData } from "@/lib/datas";
+import { rotuloDuracao } from "@/lib/abono-periodo";
+import { CamposDuracao } from "@/components/campos-duracao";
+import { CaixaNaoAvisar } from "@/components/padroes/botao-decisao";
 // Rótulos consolidados em lib/constants-ponto.ts (21/08/2026): a mesma lista
 // vale aqui, na Central de Aprovações e na validação do servidor.
 import { tipoTratamentoLabel as tipoLabel, tipoMarcacaoLabel, TIPOS_MARCACAO_PONTO } from "@/lib/constants-ponto";
@@ -29,6 +32,10 @@ export type TratamentoItem = {
   /** Só nos pedidos de ajuste do colaborador: marcação e horário pedidos. */
   tipoMarcacao?: string | null;
   horaSolicitada?: string | null;
+  /** Parte do dia abonada; nulo = pedido anterior à v1.233.0. */
+  periodo: string | null;
+  horaInicio: string | null;
+  horaFim: string | null;
   /** Evidência anexada ao pedido (OS de 23/11/2026). Imutável depois de criada. */
   arquivo?: { id: string; nome: string; tamanhoBytes: number } | null;
   colaborador: {
@@ -44,10 +51,13 @@ export function TratamentoView({
   empresaId,
   tratamentos,
   colaboradores,
+  podeAvisar,
 }: {
   empresaId: string;
   tratamentos: TratamentoItem[];
   colaboradores: OpcaoColaborador[];
+  /** Aviso de decisão de ponto ligado em Configuração → Lembretes. */
+  podeAvisar: boolean;
 }) {
   const router = useRouter();
   const [modalAberta, setModalAberta] = useState(false);
@@ -71,8 +81,13 @@ export function TratamentoView({
   const [anexo, setAnexo] = useState<File | null>(null);
   const campoAnexo = useRef<HTMLInputElement>(null);
 
-  const handleSalvarTratamento = async (e: React.FormEvent) => {
+  const comDuracao = tipo === "ABONO_ATESTADO" || tipo === "JUSTIFICATIVA";
+
+  const handleSalvarTratamento = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // Os campos de duração são do próprio formulário (CamposDuracao).
+    const campos = new FormData(e.currentTarget);
+    const texto = (nome: string) => (comDuracao ? String(campos.get(nome) ?? "") : undefined);
     setLoading(true);
     setErroForm(null);
 
@@ -102,6 +117,9 @@ export function TratamentoView({
         // Só viajam quando fazem sentido; o servidor ignora nos outros tipos.
         tipoMarcacao: tipo === "INCLUSAO_MANUAL" ? tipoMarcacao : undefined,
         horaSolicitada: tipo === "INCLUSAO_MANUAL" ? horaSolicitada : undefined,
+        periodo: texto("periodo"),
+        horaInicio: texto("horaInicio"),
+        horaFim: texto("horaFim"),
       }, fd);
 
       if (res.erro) {
@@ -267,6 +285,8 @@ export function TratamentoView({
                 </div>
               )}
 
+              {comDuracao && <CamposDuracao key={tipo} idPrefixo="tratamento" />}
+
               <div>
                 <Label className="text-xs">Motivo / Justificativa do RH (Auditado)</Label>
                 <Textarea
@@ -332,7 +352,7 @@ export function TratamentoView({
               <p className="text-xs text-muted-foreground text-center py-6">Nenhum tratamento ou ajuste realizado no período.</p>
             ) : (
               tratamentos.map((t) => (
-                <LinhaTratamento key={t.id} empresaId={empresaId} tratamento={t} />
+                <LinhaTratamento key={t.id} empresaId={empresaId} tratamento={t} podeAvisar={podeAvisar} />
               ))
             )}
           </div>
@@ -355,15 +375,18 @@ export function TratamentoView({
 function LinhaTratamento({
   empresaId,
   tratamento: t,
+  podeAvisar,
 }: {
   empresaId: string;
   tratamento: TratamentoItem;
+  podeAvisar: boolean;
 }) {
   const router = useRouter();
   const [enviando, setEnviando] = useState(false);
   const [pedindoMotivo, setPedindoMotivo] = useState(false);
   const [motivoRejeicao, setMotivoRejeicao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const [naoAvisar, setNaoAvisar] = useState(false);
 
   const decidir = async (decisao: "APROVADO" | "REJEITADO") => {
     setEnviando(true);
@@ -374,6 +397,7 @@ function LinhaTratamento({
         tratamentoId: t.id,
         decisao,
         motivoDecisao: decisao === "REJEITADO" ? motivoRejeicao : undefined,
+        naoAvisar,
       });
       if (!res.ok) {
         setErro(res.error);
@@ -416,7 +440,9 @@ function LinhaTratamento({
           {t.colaborador.setor.nome} · Data: {formatarData(new Date(t.dataFato))}
           {t.tipoMarcacao && t.horaSolicitada
             ? ` · ${tipoMarcacaoLabel(t.tipoMarcacao)} às ${t.horaSolicitada}`
-            : ""}
+            : t.periodo
+              ? ` · Abono: ${rotuloDuracao(t)}`
+              : ""}
         </p>
         {/* whitespace-pre-line: rejeições antigas, anteriores à coluna
             `motivoDecisao`, ainda trazem a decisão colada aqui com quebra de
@@ -477,6 +503,7 @@ function LinhaTratamento({
             <span className="flex items-center gap-1 font-semibold text-muted-foreground">
               <Clock3 className="h-3.5 w-3.5" /> Aguardando decisão
             </span>
+            {podeAvisar && <CaixaNaoAvisar marcada={naoAvisar} onMudar={setNaoAvisar} />}
 
             {/* Campo inline em vez de window.prompt: o prompt some de vez se a
                 pessoa marcar "impedir novos diálogos" no navegador, e aí o

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { enviarTelegramReservado as sendTelegramMessage } from "@/lib/telegram";
 import { prazoEmTexto, diasAtePrazo } from "@/lib/delegacoes/consultas";
 import { rotuloEvidencia, rotuloCriticidade } from "@/lib/constants-delegacoes";
 

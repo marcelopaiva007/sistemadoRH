@@ -2,8 +2,9 @@
 
 import { Fragment, useActionState, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Send } from "lucide-react";
+import { Pencil, Plus, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,12 +13,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
+  editarCiclo,
   encerrarCiclo,
   gerarAvaliacoes,
   adicionarAvaliadorExtra,
   enviarConvitesDoCiclo,
+  previaConvitesDoCiclo,
   salvarNotasAvaliacao,
   excluirAvaliacao,
+  type PreviaConvites,
 } from "@/lib/actions/rh-avaliacao";
 import {
   NIVEIS_POTENCIAL,
@@ -26,7 +30,7 @@ import {
   tipoAvaliadorLabel,
   tipoCicloLabel,
 } from "@/lib/constants-avaliacao";
-import { formatarData } from "@/lib/datas";
+import { formatarData, paraInputDate } from "@/lib/datas";
 import type { OpcaoCatalogo } from "@/lib/catalogos";
 import type { ActionResult } from "@/lib/constants";
 import { Trilha } from "@/components/trilha";
@@ -57,6 +61,7 @@ type Ciclo = {
   empresaId: string;
   nome: string;
   tipo: string;
+  periodoAvaliado: string | null;
   dataInicio: Date;
   dataFim: Date;
   encerrado: boolean;
@@ -78,7 +83,8 @@ export function CicloDetalhe({
   const [gerando, setGerando] = useState(false);
   const [encerrando, setEncerrando] = useState(false);
   const [convidando, setConvidando] = useState(false);
-  const [confirmarConvite, setConfirmarConvite] = useState(false);
+  const [previa, setPrevia] = useState<PreviaConvites | null>(null);
+  const [editarAberto, setEditarAberto] = useState(false);
   const [preencher, setPreencher] = useState<Avaliacao | null>(null);
   const [adicionarAberto, setAdicionarAberto] = useState(false);
 
@@ -99,6 +105,9 @@ export function CicloDetalhe({
           <p className="text-sm text-muted-foreground">
             {tipoCicloLabel(ciclo.tipo)} · {formatarData(ciclo.dataInicio)} a {formatarData(ciclo.dataFim)}
           </p>
+          <p className="text-sm text-muted-foreground">
+            Período avaliado: {ciclo.periodoAvaliado ?? "não informado — preencha em Editar ciclo"}
+          </p>
         </div>
         {!ciclo.encerrado && (
           <div className="flex flex-wrap gap-2">
@@ -115,9 +124,32 @@ export function CicloDetalhe({
             >
               {gerando ? "Gerando..." : "Gerar avaliações"}
             </Button>
-            <Button variant="outline" disabled={convidando} onClick={() => setConfirmarConvite(true)}>
+            <Dialog open={editarAberto} onOpenChange={setEditarAberto}>
+              <DialogTrigger render={<Button variant="outline" />}>
+                <Pencil className="size-4" />
+                Editar ciclo
+              </DialogTrigger>
+              <DialogContent>
+                <EditarCicloForm
+                  empresaId={empresaId}
+                  ciclo={ciclo}
+                  onSuccess={() => setEditarAberto(false)}
+                />
+              </DialogContent>
+            </Dialog>
+            <Button
+              variant="outline"
+              disabled={convidando}
+              onClick={async () => {
+                setConvidando(true);
+                const r = await previaConvitesDoCiclo(empresaId, ciclo.id);
+                setConvidando(false);
+                if (r.ok && r.previa) setPrevia(r.previa);
+                else if (!r.ok) toast.error(r.error);
+              }}
+            >
               <Send className="size-4" />
-              {convidando ? "Enviando..." : "Convidar por Telegram"}
+              {convidando ? "Aguarde..." : "Convidar por Telegram"}
             </Button>
             {ciclo.tipo === "360" && (
               <Dialog open={adicionarAberto} onOpenChange={setAdicionarAberto}>
@@ -230,33 +262,47 @@ export function CicloDetalhe({
 
       {/* Disparo em massa não pode ser um clique só: a mensagem vai para o
           Telegram pessoal de dezenas de pessoas e não tem como voltar atrás. */}
-      <Dialog open={confirmarConvite} onOpenChange={setConfirmarConvite}>
-        <DialogContent>
+      <Dialog open={!!previa} onOpenChange={(aberto) => !aberto && setPrevia(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Convidar por Telegram</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3 text-sm">
-            <p>
-              Vai sair uma mensagem para cada pessoa com avaliação pendente neste ciclo —{" "}
-              <strong>{new Set(avaliacoes.filter((a) => a.status !== "CONCLUIDA").map((a) => a.avaliadorId)).size} pessoa(s)</strong>{" "}
-              hoje. Uma mensagem por pessoa, não uma por avaliação.
-            </p>
-            <p className="text-muted-foreground">
-              Quem não tem Telegram vinculado fica de fora e aparece na contagem do resultado. Quem
-              já respondeu tudo não recebe. Pode repetir depois — vira cobrança de quem falta.
-            </p>
-          </div>
+          {previa && (
+            <div className="space-y-3 text-sm">
+              <p>
+                <strong>{previa.comTelegram} pessoa(s)</strong> vão receber agora — uma mensagem por
+                pessoa, não uma por avaliação. Quem já respondeu tudo não recebe.
+              </p>
+              {previa.exemplos.map((e) => (
+                <div key={e.titulo} className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {e.titulo} ({e.quantos})
+                  </p>
+                  <div className="whitespace-pre-line rounded-md border bg-muted/40 p-3">{e.texto}</div>
+                </div>
+              ))}
+              {previa.semTelegram.length > 0 && (
+                <p className="text-muted-foreground">
+                  Sem Telegram vinculado, ficam de fora ({previa.semTelegram.length}):{" "}
+                  {previa.semTelegram.join(", ")}.
+                </p>
+              )}
+              <p className="text-muted-foreground">
+                Pode repetir depois — vira cobrança de quem falta.
+              </p>
+            </div>
+          )}
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirmarConvite(false)}>
+            <Button variant="ghost" onClick={() => setPrevia(null)}>
               Cancelar
             </Button>
             <Button
-              disabled={convidando}
+              disabled={convidando || !previa || previa.comTelegram === 0}
               onClick={async () => {
                 setConvidando(true);
                 const r = await enviarConvitesDoCiclo(empresaId, ciclo.id);
                 setConvidando(false);
-                setConfirmarConvite(false);
+                setPrevia(null);
                 if (r.ok && r.resultado) {
                   const { enviados, falhas, semTelegram } = r.resultado;
                   toast.success(
@@ -269,7 +315,7 @@ export function CicloDetalhe({
                 }
               }}
             >
-              {convidando ? "Enviando..." : "Enviar agora"}
+              {convidando ? "Enviando..." : `Enviar a ${previa?.comTelegram ?? 0} pessoa(s)`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -288,6 +334,85 @@ export function CicloDetalhe({
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function EditarCicloForm({
+  empresaId,
+  ciclo,
+  onSuccess,
+}: {
+  empresaId: string;
+  ciclo: Ciclo;
+  onSuccess: () => void;
+}) {
+  const [state, formAction, isPending] = useActionState(async (prev: ActionResult, fd: FormData) => {
+    const result = await editarCiclo(empresaId, ciclo.id, prev, fd);
+    if (result.ok) {
+      toast.success("Ciclo atualizado.");
+      onSuccess();
+    }
+    return result;
+  }, initialState);
+
+  return (
+    <form action={formAction} className="space-y-4">
+      <DialogHeader>
+        <DialogTitle>Editar ciclo</DialogTitle>
+      </DialogHeader>
+      <div className="space-y-2">
+        <Label htmlFor="ciclo-nome">Nome</Label>
+        <Input id="ciclo-nome" name="nome" defaultValue={ciclo.nome} required />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="ciclo-periodo">Período avaliado</Label>
+        <Input
+          id="ciclo-periodo"
+          name="periodoAvaliado"
+          defaultValue={ciclo.periodoAvaliado ?? ""}
+          placeholder="Ex.: 2º semestre de 2026"
+          maxLength={60}
+          required
+        />
+        <p className="text-xs text-muted-foreground">É o que o convite do Telegram cita.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="ciclo-inicio">Início</Label>
+          <Input
+            id="ciclo-inicio"
+            name="dataInicio"
+            type="date"
+            defaultValue={paraInputDate(ciclo.dataInicio)}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="ciclo-fim">Fim</Label>
+          <Input
+            id="ciclo-fim"
+            name="dataFim"
+            type="date"
+            defaultValue={paraInputDate(ciclo.dataFim)}
+            required
+          />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        As respostas já dadas não mudam. Vale só para esta empresa: o mesmo ciclo em outro CNPJ é
+        alterado lá.
+      </p>
+      {!state.ok && (
+        <Alert variant="destructive">
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
+      )}
+      <DialogFooter>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Salvando..." : "Salvar"}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 

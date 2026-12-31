@@ -234,7 +234,7 @@ export async function levantarAvisos(
           colaboradorNome: l.nome,
           texto:
             urgente.diasAteLimite < 0
-              ? `${l.nome}: férias VENCIDAS desde ${formatarData(urgente.limiteConcessivo)}. ` +
+              ? `${l.nome}: férias EM DOBRA desde ${formatarData(urgente.limiteConcessivo)}. ` +
                 `O pagamento já é em dobro.`
               : `${l.nome}: férias precisam ser gozadas até ` +
                 `${formatarData(urgente.limiteConcessivo)} (${urgente.diasAteLimite} dia(s)). ` +

@@ -25,6 +25,7 @@ import {
 } from "@/lib/processos/ctb";
 import type { ActionResult } from "@/lib/constants";
 import { cpfValido } from "@/lib/cpf";
+import { nomeDoCondutor, SELECT_NOME_CONDUTOR } from "@/lib/processos/condutor";
 import { ehTipoVeiculo } from "@/lib/processos/tipo-veiculo";
 import { cnpjValido } from "@/lib/cnpj";
 
@@ -93,6 +94,10 @@ export async function salvarVeiculo(input: {
   motoristaInformado?: string | null;
   /** Motorista do CADASTRO de colaboradores (31/08/2026) — o texto acima é legado. */
   motoristaColaboradorId?: string | null;
+  /** Motorista externo já cadastrado (v1.233.0) — exclui o de cima. */
+  motoristaExternoId?: string | null;
+  /** Motorista externo NOVO: vira um condutor sem ficha de colaborador. */
+  motoristaExternoNovo?: DadosExterno | null;
   /** Proprietário que consta no CRLV — CPF ou CNPJ (04/11/2026). Diferente
    *  da empresa onde o carro trabalha (`empresaId`/`empresaDestinoId`). */
   proprietarioNome?: string | null;
@@ -226,6 +231,26 @@ export async function salvarVeiculo(input: {
     }
   }
 
+  // Externo já cadastrado, também só dentro do alcance de quem edita.
+  let motoristaExternoId = motoristaColaboradorId ? null : input.motoristaExternoId || null;
+  if (motoristaExternoId) {
+    const visiveis = await empresasVisiveis(usuario);
+    const externo = await prisma.condutor.findFirst({
+      where: { id: motoristaExternoId, colaboradorId: null, empresaId: { in: visiveis } },
+      select: { id: true },
+    });
+    if (!externo) return { ok: false, error: "Motorista externo não encontrado no seu acesso." };
+  }
+  if (!motoristaColaboradorId && !motoristaExternoId && input.motoristaExternoNovo) {
+    const criado = await criarExterno(
+      empresaDestino ?? existente?.empresaId ?? input.empresaId,
+      input.motoristaExternoNovo,
+      await empresasVisiveis(usuario),
+    );
+    if (!criado.ok) return criado;
+    motoristaExternoId = criado.id;
+  }
+
   const dados = {
     // Criando, o dono é o CNPJ da tela; editando, o carro fica onde está —
     // exceto quando o usuário escolhe MOVER (empresaDestino), que é como se
@@ -239,18 +264,25 @@ export async function salvarVeiculo(input: {
     anoFab: input.anoFab ?? null,
     anoModelo: input.anoModelo ?? null,
     ufEmplacamento: (input.ufEmplacamento ?? "").trim().toUpperCase().slice(0, 2) || null,
-    municipioEmplacamento: (input.municipioEmplacamento ?? "").trim() || null,
+    // Campo que o formulário não manda NÃO é apagado (v1.233.0). Na edição,
+    // `undefined` no Prisma é "não mexa" — antes, corrigir a placa zerava o
+    // município, o recall e as observações em silêncio.
+    municipioEmplacamento:
+      input.municipioEmplacamento === undefined
+        ? undefined
+        : (input.municipioEmplacamento ?? "").trim() || null,
     propriedade: input.propriedade ?? "PROPRIO",
     motorizacao: input.motorizacao ?? "COMBUSTAO",
     situacao: input.situacao ?? "ATIVO",
     aderidoSne,
     dataAdesaoSne,
-    recallPendente: input.recallPendente ?? false,
+    recallPendente: input.recallPendente,
     hodometroAtual: input.hodometroAtual ?? null,
     // Zero e negativo viram null: valor FIPE inexistente se declara vazio, não
     // com um número que entraria na soma do relatório como se fosse real.
     valorFipe: typeof input.valorFipe === "number" && input.valorFipe > 0 ? input.valorFipe : null,
-    observacoes: (input.observacoes ?? "").trim().slice(0, 1000) || null,
+    observacoes:
+      input.observacoes === undefined ? undefined : (input.observacoes ?? "").trim().slice(0, 1000) || null,
     cidadeBase: (input.cidadeBase ?? "").trim() || null,
     setor: (input.setor ?? "").trim() || null,
     // Provisório sem placa nunca nasce como emplacado.
@@ -258,6 +290,7 @@ export async function salvarVeiculo(input: {
     tipo,
     motoristaInformado: (input.motoristaInformado ?? "").trim() || null,
     motoristaColaboradorId,
+    motoristaExternoId,
     proprietarioTipo,
     proprietarioNome,
     proprietarioDocumento,
@@ -747,6 +780,74 @@ export async function excluirVeiculo(input: {
   return { ok: true };
 }
 
+type DadosExterno = {
+  nome: string;
+  cpf?: string | null;
+  telefone?: string | null;
+  empresa?: string | null;
+};
+
+/** Valida o que se sabe do motorista externo. Só o nome é obrigatório. */
+function lerExterno(d: DadosExterno):
+  | { ok: true; dados: { nomeExterno: string; cpfExterno: string | null; telefoneExterno: string | null; empresaExterna: string | null } }
+  | { ok: false; error: string } {
+  const nome = (d.nome ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+  if (nome.length < 3) return { ok: false, error: "Informe o nome do motorista externo." };
+  const cpf = (d.cpf ?? "").replace(/\D/g, "") || null;
+  if (cpf && !cpfValido(cpf)) return { ok: false, error: "CPF do motorista externo inválido." };
+  return {
+    ok: true,
+    dados: {
+      nomeExterno: nome,
+      cpfExterno: cpf,
+      telefoneExterno: (d.telefone ?? "").trim().slice(0, 30) || null,
+      empresaExterna: (d.empresa ?? "").trim().slice(0, 120) || null,
+    },
+  };
+}
+
+/**
+ * Cria o condutor externo — ou reaproveita o que já tem o mesmo CPF: a mesma
+ * pessoa dirigindo dois carros não pode virar dois motoristas, senão a multa de
+ * um não soma no outro.
+ */
+async function criarExterno(
+  empresaId: string,
+  d: DadosExterno,
+  visiveis: string[],
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const lido = lerExterno(d);
+  if (!lido.ok) return lido;
+  if (lido.dados.cpfExterno) {
+    const daCasa = await prisma.colaborador.findFirst({
+      where: { cpf: lido.dados.cpfExterno, ativo: true, empresaId: { in: visiveis } },
+      select: { nome: true },
+    });
+    if (daCasa) {
+      return { ok: false, error: `Este CPF é de ${daCasa.nome}, colaborador ativo — escolha pelo cadastro.` };
+    }
+    const mesmo = await prisma.condutor.findFirst({
+      where: { colaboradorId: null, cpfExterno: lido.dados.cpfExterno, empresaId: { in: visiveis } },
+      select: { id: true },
+    });
+    if (mesmo) {
+      await prisma.condutor.update({ where: { id: mesmo.id }, data: { ...lido.dados, ativo: true } });
+      return { ok: true, id: mesmo.id };
+    }
+  }
+  const novo = await prisma.condutor.create({
+    data: { empresaId, ...lido.dados, condutorExterno: true },
+  });
+  await registrarAuditoria({
+    empresaId,
+    acao: "CRIAR",
+    entidade: "Condutor",
+    entidadeId: novo.id,
+    resumo: `Cadastrou o motorista externo ${lido.dados.nomeExterno}`,
+  });
+  return { ok: true, id: novo.id };
+}
+
 /**
  * Transforma um colaborador em condutor — ou edita os dados de habilitação.
  *
@@ -757,7 +858,9 @@ export async function excluirVeiculo(input: {
 export async function salvarCondutor(input: {
   id?: string | null;
   empresaId: string;
-  colaboradorId: string;
+  /** Vazio = motorista externo; então `externo` é obrigatório. */
+  colaboradorId?: string | null;
+  externo?: (DadosExterno & { ativo?: boolean }) | null;
   cnhNumero?: string | null;
   cnhCategoria?: string | null;
   cnhUf?: string | null;
@@ -772,6 +875,8 @@ export async function salvarCondutor(input: {
   const usuario = await requireFrotaEmpresa(input.empresaId);
 
   const visiveis = await empresasVisiveis(usuario);
+  if (!input.colaboradorId) return salvarCondutorExterno(input, visiveis);
+
   const colaborador = await prisma.colaborador.findFirst({
     where: { id: input.colaboradorId, empresaId: { in: visiveis } },
     select: { id: true, nome: true, empresaId: true },
@@ -832,6 +937,69 @@ export async function salvarCondutor(input: {
     resumo: `${input.id ? "Editou" : "Cadastrou"} os dados de condutor de ${colaborador.nome}`,
   });
 
+  revalidatePath(caminho(input.empresaId));
+  return { ok: true };
+}
+
+/** A metade externa de `salvarCondutor`: sem ficha, o dono do registro é ele mesmo. */
+async function salvarCondutorExterno(
+  input: Parameters<typeof salvarCondutor>[0],
+  visiveis: string[],
+): Promise<ActionResult> {
+  if (!input.externo) return { ok: false, error: "Escolha o colaborador ou informe o motorista externo." };
+
+  let id = input.id || null;
+  if (id) {
+    const alvo = await prisma.condutor.findFirst({
+      where: { id, colaboradorId: null, empresaId: { in: visiveis } },
+      select: { id: true },
+    });
+    if (!alvo) return { ok: false, error: "Motorista externo não encontrado no seu acesso." };
+    const lido = lerExterno(input.externo);
+    if (!lido.ok) return lido;
+    if (lido.dados.cpfExterno) {
+      const outro = await prisma.condutor.findFirst({
+        where: { colaboradorId: null, cpfExterno: lido.dados.cpfExterno, id: { not: id }, empresaId: { in: visiveis } },
+        select: { nomeExterno: true },
+      });
+      if (outro) return { ok: false, error: `Este CPF já está no motorista externo ${outro.nomeExterno}.` };
+    }
+    await prisma.condutor.update({
+      where: { id },
+      data: { ...lido.dados, ativo: input.externo.ativo ?? true },
+    });
+  } else {
+    const criado = await criarExterno(input.empresaId, input.externo, visiveis);
+    if (!criado.ok) return criado;
+    id = criado.id;
+  }
+
+  // Mesma regra do condutor da casa: `undefined` não mexe.
+  const texto = (v: string | null | undefined) => (v === undefined ? undefined : (v ?? "").trim().toUpperCase() || null);
+  const data = (v: string | null | undefined) => (v === undefined ? undefined : dataDoFormulario(v));
+  const condutor = await prisma.condutor.update({
+    where: { id },
+    data: {
+      cnhNumero: input.cnhNumero === undefined ? undefined : (input.cnhNumero ?? "").replace(/\D/g, "") || null,
+      cnhCategoria: texto(input.cnhCategoria),
+      cnhUf: input.cnhUf === undefined ? undefined : (input.cnhUf ?? "").trim().toUpperCase().slice(0, 2) || null,
+      cnhValidade: data(input.cnhValidade),
+      possuiEAR: input.possuiEAR ?? false,
+      toxicologicoUltimaData: data(input.toxicologicoUltimaData),
+      toxicologicoValidade: data(input.toxicologicoValidade),
+      cursoReciclagemUltimaData: data(input.cursoReciclagemUltimaData),
+      statusHabilitacao: input.statusHabilitacao ?? "APTO",
+    },
+    select: { empresaId: true, nomeExterno: true },
+  });
+
+  await registrarAuditoria({
+    empresaId: condutor.empresaId,
+    acao: "ATUALIZAR",
+    entidade: "Condutor",
+    entidadeId: id,
+    resumo: `Salvou os dados do motorista externo ${condutor.nomeExterno}`,
+  });
   revalidatePath(caminho(input.empresaId));
   return { ok: true };
 }
@@ -1087,7 +1255,7 @@ export async function abrirAlocacao(input: {
     // a exceção. O que importa é os dois estarem no alcance de quem registra.
     prisma.condutor.findFirst({
       where: { id: input.condutorId, empresaId: { in: visiveis } },
-      select: { id: true, colaborador: { select: { nome: true } } },
+      select: { id: true, ...SELECT_NOME_CONDUTOR },
     }),
   ]);
   if (!veiculo) return { ok: false, error: "Veículo não encontrado no seu acesso." };
@@ -1123,7 +1291,7 @@ export async function abrirAlocacao(input: {
     acao: "VINCULAR",
     entidade: "AlocacaoVeiculo",
     entidadeId: veiculo.id,
-    resumo: `Entregou o veículo ${formatarPlaca(veiculo.placa)} a ${condutor.colaborador.nome}`,
+    resumo: `Entregou o veículo ${formatarPlaca(veiculo.placa)} a ${nomeDoCondutor(condutor)}`,
   });
 
   revalidatePath(caminho(input.empresaId));
@@ -1314,13 +1482,13 @@ export async function sugerirCondutor(input: {
       OR: [{ dataFim: null }, { dataFim: { gte: quando } }],
     },
     orderBy: { dataInicio: "desc" },
-    select: { condutorId: true, condutor: { select: { colaborador: { select: { nome: true } } } } },
+    select: { condutorId: true, condutor: { select: SELECT_NOME_CONDUTOR } },
   });
   if (alocacao) {
     return {
       ok: true,
       condutorId: alocacao.condutorId,
-      nome: alocacao.condutor.colaborador.nome,
+      nome: nomeDoCondutor(alocacao.condutor),
       origem: "alocacao",
     };
   }
@@ -1333,18 +1501,30 @@ export async function sugerirCondutor(input: {
   // (CNH), e ambiguidade aqui indicaria a pessoa errada num ato formal.
   const veiculo = await prisma.veiculo.findFirst({
     where: { id: input.veiculoId, empresaId: { in: visiveis } },
-    select: { motoristaInformado: true, motoristaColaboradorId: true },
+    select: {
+      motoristaInformado: true,
+      motoristaColaboradorId: true,
+      motoristaExterno: { select: { id: true, ...SELECT_NOME_CONDUTOR } },
+    },
   });
+  if (veiculo?.motoristaExterno) {
+    return {
+      ok: true,
+      condutorId: veiculo.motoristaExterno.id,
+      nome: nomeDoCondutor(veiculo.motoristaExterno),
+      origem: "cadastro",
+    };
+  }
   if (veiculo?.motoristaColaboradorId) {
     const condutorDaFicha = await prisma.condutor.findFirst({
       where: { colaboradorId: veiculo.motoristaColaboradorId, empresaId: { in: visiveis } },
-      select: { id: true, colaborador: { select: { nome: true } } },
+      select: { id: true, ...SELECT_NOME_CONDUTOR },
     });
     if (condutorDaFicha) {
       return {
         ok: true,
         condutorId: condutorDaFicha.id,
-        nome: condutorDaFicha.colaborador.nome,
+        nome: nomeDoCondutor(condutorDaFicha),
         origem: "cadastro",
       };
     }
@@ -1358,17 +1538,17 @@ export async function sugerirCondutor(input: {
 
   const condutores = await prisma.condutor.findMany({
     where: { empresaId: { in: visiveis } },
-    select: { id: true, colaborador: { select: { nome: true } } },
+    select: { id: true, ...SELECT_NOME_CONDUTOR },
   });
   const casados = condutores.filter((c) => {
-    const nome = normalizar(c.colaborador.nome);
+    const nome = normalizar(nomeDoCondutor(c));
     return nomesInformados.some((n) => nome === n || nome.startsWith(`${n} `) || n.startsWith(`${nome} `));
   });
 
   // Só match ÚNICO sugere. Dois nomes na planilha, dois homônimos, nada: o RH
   // escolhe na lista, como sempre pôde.
   if (casados.length !== 1) return { ok: true, condutorId: null, nome: null, origem: null };
-  return { ok: true, condutorId: casados[0].id, nome: casados[0].colaborador.nome, origem: "cadastro" };
+  return { ok: true, condutorId: casados[0].id, nome: nomeDoCondutor(casados[0]), origem: "cadastro" };
 }
 
 /** Indica o condutor e fecha o relógio de 30 dias. */
@@ -1388,7 +1568,7 @@ export async function indicarCondutor(input: {
     }),
     prisma.condutor.findFirst({
       where: { id: input.condutorId, empresaId: { in: visiveis } },
-      select: { id: true, colaborador: { select: { nome: true } } },
+      select: { id: true, ...SELECT_NOME_CONDUTOR },
     }),
   ]);
   if (!infracao) return { ok: false, error: "Multa não encontrada no seu acesso." };
@@ -1429,7 +1609,7 @@ export async function indicarCondutor(input: {
     acao: "VINCULAR",
     entidade: "Infracao",
     entidadeId: infracao.id,
-    resumo: `Indicou ${condutor.colaborador.nome} como condutor na multa ${infracao.numeroAIT}${atrasada ? " (fora do prazo)" : ""}`,
+    resumo: `Indicou ${nomeDoCondutor(condutor)} como condutor na multa ${infracao.numeroAIT}${atrasada ? " (fora do prazo)" : ""}`,
   });
 
   revalidatePath(caminho(input.empresaId));
@@ -1567,7 +1747,7 @@ export async function vincularMotoristasEmLote(input: {
 
   await prisma.$transaction(
     validos.map((p) =>
-      prisma.veiculo.update({ where: { id: p.veiculoId }, data: { motoristaColaboradorId: p.colaboradorId } }),
+      prisma.veiculo.update({ where: { id: p.veiculoId }, data: { motoristaColaboradorId: p.colaboradorId, motoristaExternoId: null } }),
     ),
   );
 

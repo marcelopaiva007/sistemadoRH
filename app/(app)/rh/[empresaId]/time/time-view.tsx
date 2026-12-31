@@ -44,7 +44,7 @@ const TODOS_OS_SETORES = "__todos";
 const SINAIS = [
   { chave: "TODOS", rotulo: "Todos" },
   { chave: "RECEM", rotulo: "Recém-chegados (até 120 dias)" },
-  { chave: "FERIAS_VENCIDAS", rotulo: "Férias vencidas" },
+  { chave: "FERIAS_VENCIDAS", rotulo: "Férias em dobra" },
   { chave: "SEM_AVALIACAO", rotulo: "Sem avaliação no ciclo aberto" },
   { chave: "FICHA", rotulo: "Ficha incompleta" },
   { chave: "SEM_PORTAL", rotulo: "Nunca acessou o portal" },
@@ -183,7 +183,7 @@ export function TimeView({
           complemento="menos de 120 dias"
         />
         <Indicador
-          rotulo="Férias vencidas"
+          rotulo="Férias em dobra"
           valor={resumo.feriasVencidas}
           estado={resumo.feriasVencidas > 0 ? "alerta" : "padrao"}
         />
@@ -623,7 +623,7 @@ function BadgeFerias({ ferias }: { ferias: LinhaTime["ferias"] }) {
               : "")
           }
         >
-          vencidas{ferias.semHistorico ? "?" : ""}
+          em dobra{ferias.semHistorico ? "?" : ""}
         </Badge>
       );
   }

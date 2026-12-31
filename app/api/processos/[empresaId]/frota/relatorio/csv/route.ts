@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { escopoDeEmpresas, usuarioAlcancaEmpresa } from "@/lib/rh-auth-guard";
 import { sistemasPermitidos } from "@/lib/permissoes/efetivas";
 import { areasProcessosPermitidas } from "@/lib/telas";
+import { rotuloDoCondutor, SELECT_NOME_CONDUTOR } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import { gerarCsv } from "@/lib/csv";
 import { formatarCpf } from "@/lib/cpf";
@@ -83,10 +84,11 @@ export async function GET(
         valorFipe: true,
         motoristaInformado: true,
         motoristaColaborador: { select: { nome: true } },
+        motoristaExterno: { select: SELECT_NOME_CONDUTOR },
         alocacoes: {
           where: { dataFim: null },
           take: 1,
-          select: { condutor: { select: { colaborador: { select: { nome: true } } } } },
+          select: { condutor: { select: SELECT_NOME_CONDUTOR } },
         },
         documentos: { select: { tipo: true, dataVencimento: true } },
         financeiro: {
@@ -180,8 +182,9 @@ export async function GET(
     // Mesma resolução da tela: alocação formal → vínculo do cadastro → texto
     // legado da planilha.
     const motorista =
-      v.alocacoes[0]?.condutor.colaborador.nome ??
+      (v.alocacoes[0] ? rotuloDoCondutor(v.alocacoes[0].condutor) : null) ??
       v.motoristaColaborador?.nome ??
+      (v.motoristaExterno ? rotuloDoCondutor(v.motoristaExterno) : null) ??
       (v.motoristaInformado ? `${v.motoristaInformado} (texto legado)` : "");
 
     const fin = retratoFinanceiro(v.financeiro, hoje);

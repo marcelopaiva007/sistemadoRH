@@ -8,6 +8,8 @@ import { conformidadeDoColaborador, situacaoDoExame } from "@/lib/conformidade";
 import { pendenciasDaAdmissao } from "@/lib/admissao";
 import { faltasNaFicha, documentosFaltando } from "@/lib/cobranca-cadastro-colaborador";
 import { opcoesDoCatalogo } from "@/lib/catalogos";
+import { avisosDeDecisao, faixasDeFerias } from "@/lib/configuracao-avisos";
+import { situacaoDosPeriodos } from "@/lib/ferias-faixas";
 import { ColaboradorDetalhe } from "./colaborador-detalhe";
 import { ehTransferencia } from "@/lib/transferencia";
 import { Trilha } from "@/components/trilha";
@@ -95,6 +97,9 @@ export default async function ColaboradorPage({
         dataInicio: true,
         dataFim: true,
         dias: true,
+        periodo: true,
+        horaInicio: true,
+        horaFim: true,
         abonada: true,
         cid: true,
         profissional: true,
@@ -388,6 +393,28 @@ export default async function ColaboradorPage({
     temCanal: Boolean(colaborador.telegramChatId || colaborador.email),
   };
 
+  const [avisos, faixas, analisesFerias, mensagensTelegram] = await Promise.all([
+    avisosDeDecisao(),
+    faixasDeFerias(),
+    // Só as abertas, com o motivo — esta tela é do RH (requireEmpresaAccess
+    // barra gestor de setor); o portal não lê esta tabela.
+    prisma.analiseFerias.findMany({
+      where: { colaboradorId, encerradaEm: null },
+      select: { id: true, periodoAquisitivoInicio: true, motivo: true, revisarEm: true, criadaPorNome: true },
+    }),
+    prisma.mensagemTelegram.findMany({
+      where: { colaboradorId },
+      orderBy: { enviadaEm: "desc" },
+      take: 100,
+      select: { id: true, texto: true, entregue: true, erro: true, enviadaEm: true },
+    }),
+  ]);
+
+  // "Começar até" e faixa de cada período — a mesma regra de Pendências.
+  const situacoesFerias = colaborador.dataAdmissao
+    ? situacaoDosPeriodos(colaborador.dataAdmissao, ferias, { faixas, ausencias, analises: analisesFerias })
+    : [];
+
   const admissao = candidaturaDeOrigem
     ? {
         vaga: candidaturaDeOrigem.vaga,
@@ -447,6 +474,10 @@ export default async function ColaboradorPage({
         cobrancaCadastro={cobrancaCadastro}
         checklistIntegracao={checklistIntegracao}
         ocorrenciasDisciplinares={ocorrenciasDisciplinares}
+        avisos={avisos}
+        situacoesFerias={situacoesFerias}
+        analisesFerias={analisesFerias}
+        mensagensTelegram={mensagensTelegram}
       />
     </div>
   );

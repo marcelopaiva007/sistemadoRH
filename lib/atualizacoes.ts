@@ -26,6 +26,24 @@ export type Atualizacao = {
 
 export const ATUALIZACOES: Atualizacao[] = [
   {
+    versao: "1.233.0",
+    data: "31/12/2026",
+    horario: "09:30",
+    titulo: "Férias em duas camadas, abono por horário, avisos sob controle, motorista externo e convite da avaliação",
+    itens: [
+      "Férias: o novo \"Quadro de avisos\" (Dashboard e tela de Férias) mostra quem completou o período, quem completa em 30 dias e quem já programou, sem contar como pendência. \"Ciente\" tira a pessoa do Dashboard até chegar a hora de planejar.",
+      "Férias viram pendência só a 90, 60 e 30 dias de \"Começar até\", a última data para gozar todo o saldo no prazo, ou quando já estão em dobra. \"Vencida\" agora é o período completo ainda no prazo; o que passou do \"Gozar até\" é \"Em dobra\".",
+      "Férias \"Em análise\": o período que depende do jurídico ou da contabilidade sai das pendências até a data de revisão, com motivo visível só para o RH.",
+      "\"Conciliar saldo atual\" grava que o histórico foi conferido mesmo com o saldo cheio. \"Sem histórico\" virou aviso em \"Passivo & panorama\".",
+      "O RH é avisado uma vez quando um período de férias fecha e recebe um resumo no 1º dia útil do mês. Dias das faixas e avisos se ajustam em Configuração → Lembretes.",
+      "Avisos de decisões ao colaborador: liga e desliga por tipo em Configuração → Lembretes (férias, ausências e ponto começam desligados), com a caixa \"Não avisar o colaborador\" em cada decisão. A ficha ganhou \"Mensagens do Telegram\", com o que o bot enviou.",
+      "Contracheque: o Telegram só avisa depois que o e-mail sai. Antes de enviar, o sistema mostra quantos cabem no saldo do dia, quantos vão para a fila e quem está sem e-mail.",
+      "Abono por dia inteiro, manhã, tarde ou horário específico, na ausência e no Tratamento de Ponto. Ausência pendente pode ser ajustada antes de validar, e as horas abonadas aparecem em Horas Trabalhadas.",
+      "Frota: motorista externo, que dirige sem ser colaborador, com CNH e entrega do veículo. Editar o veículo não apaga mais as Observações, o município e o recall.",
+      "Avaliação: o convite cita o período do ciclo (ex.: 2º semestre de 2026), mostra a prévia antes de enviar, e o ciclo aberto pode ter as datas alteradas.",
+    ],
+  },
+  {
     versao: "1.232.0",
     data: "16/12/2026",
     horario: "15:30",

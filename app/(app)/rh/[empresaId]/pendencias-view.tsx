@@ -1,5 +1,6 @@
 "use client";
 
+import { FAIXA_LABEL, FAIXAS, type Faixa } from "@/lib/ferias-faixas";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -56,6 +57,7 @@ export function PendenciasView({
   diasAlerta,
   pesquisasAbertas,
   ciclosAEncerrar,
+  ferias,
   vencidos,
 }: {
   empresaId: string;
@@ -72,6 +74,8 @@ export function PendenciasView({
   // Detalhe do cartão "Ciclo de avaliação a encerrar": qual ciclo, atraso e
   // quantas avaliações faltam — o que era o contador até 10/08/2026 (235
   // avaliações inflando o total) vira contexto do cartão.
+  /** Pendência de férias partida por faixa (lib/ferias-faixas.ts). */
+  ferias: Record<Faixa, number>;
   ciclosAEncerrar: CicloAEncerrar[];
   // Quantos itens de NR e Contrato "vencendo" JÁ venceram. Pedido do RH
   // em 26/09/2026: o total sozinho ("106 ASO vencendo") não dizia por onde
@@ -124,6 +128,11 @@ export function PendenciasView({
           .slice(0, 3)
           .map((c) => `${c.nome} — venceu ${atras(c.diasVencido)}, ${c.avaliacoesPendentes} av. pendentes`)
           .join(" · ") + (ciclosAEncerrar.length > 3 ? ` · +${ciclosAEncerrar.length - 3}` : "");
+
+  const descricaoFerias =
+    FAIXAS.filter((f) => ferias[f] > 0)
+      .map((f) => `${ferias[f]} ${FAIXA_LABEL[f].toLowerCase()}`)
+      .join(" · ") || "Ninguém perto do prazo para evitar a dobra.";
 
   const exportarPDF = async () => {
     setExportando(true);
@@ -197,15 +206,13 @@ export function PendenciasView({
     },
     {
       chave: "feriasVencidas",
-      titulo: "Férias vencidas",
-      descricao: "Período sem férias marcadas dentro do prazo legal, vencido ou a 60 dias de vencer — risco de dobra.",
-      // filtro=RISCO_DOBRA e não VENCIDO: "Vencidas" na tela de Férias são só
-      // as confirmadas com histórico, e o número deste cartão não batia com a
-      // lista. RISCO_DOBRA usa a mesma conta deste contador — bate pessoa a
-      // pessoa.
-      href: comFiltro(`/rh/${empresaId}/ferias`, "filtro=RISCO_DOBRA"),
+      titulo: "Férias a programar",
+      descricao: descricaoFerias,
+      // A mesma conta deste contador — bate pessoa a pessoa.
+      href: comFiltro(`/rh/${empresaId}/ferias`, "filtro=PENDENCIAS"),
       icon: Plane,
-      urgente: true,
+      // Planejar é aviso com 90 dias de folga; vermelho é para quem está perto.
+      urgente: ferias.EM_DOBRA + ferias.URGENTE > 0,
     },
     {
       chave: "avisoPrevio",

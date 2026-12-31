@@ -170,7 +170,7 @@ export const AJUDA_DAS_TELAS = {
       "O período aquisitivo precisa ter 12 meses completos. Antes disso o sistema recusa, e está certo — é a CLT.",
       "São 30 dias por período. O abono pecuniário vai até 10 dias.",
       "Fracionar: no máximo 3 períodos, nenhum abaixo de 5 dias corridos, e um deles precisa ter ao menos 14.",
-      "O alerta de vencimento começa 90 dias antes. Férias vencidas geram pagamento em dobro — é por isso que o aviso vem cedo.",
+      "Férias vencidas (período completo, dentro do prazo) ficam no Quadro de avisos. Viram pendência a 90, 60 e 30 dias de \"Começar até\", a última data para gozar todo o saldo sem pagar em dobro.",
       "O histórico de gozo anterior à implantação do sistema é ESTIMADO. A tela avisa isso; confira contra a ficha em papel antes de decidir sobre caso antigo.",
     ],
   },

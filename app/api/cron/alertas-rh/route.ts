@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { comRegistro } from "@/lib/rotinas-registro";
 import { verificarPlanosDeAcaoVencidos, verificarDesligamentosConcentrados, verificarTaxaRespostaBaixa, type ResultadoAlertas } from "@/lib/alertas";
 import { enviarResumoMensalDeAlertas, type Dirigente } from "@/lib/alertas-resumo-mensal";
+import { enviarAvisosDeFeriasAoRH } from "@/lib/avisos-ferias-rh";
 import { prisma } from "@/lib/prisma";
 import { empresasVisiveis } from "@/lib/rh-auth-guard";
 import { coletarCandidatosDeAnomalias, registrarSinais } from "@/lib/sinais-registro";
@@ -79,9 +80,16 @@ async function executar(req: NextRequest) {
     { forcar: req.nextUrl.searchParams.get("resumo") === "agora", carregarDirigentes },
   );
 
+  // Falha aqui não derruba os alertas que já saíram.
+  const avisosFerias = await enviarAvisosDeFeriasAoRH().catch((e: unknown) => {
+    console.error("cron alertas-rh: avisos de férias", e);
+    return { erro: e instanceof Error ? e.message : String(e) };
+  });
+
   return NextResponse.json({
     ok: true,
     resumoMensal,
+    avisosFerias,
     AL09_planosVencidos: resumo(planosVencidos),
     AL10_desligamentosConcentrados: resumo(desligamentos),
     AL08_taxaRespostaBaixa: resumo(taxaResposta),

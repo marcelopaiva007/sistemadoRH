@@ -81,7 +81,7 @@ async function main() {
     ok(reciboAna.empresaId === empresa.id && reciboAna.tipoFolha === "MENSAL", "recibo nasce com o CNPJ da ficha e o tipo de folha");
     ok(!!reciboAna.enviadoEm && reciboAna.envios === 1, "tentativa de aviso registrada");
     ok(
-      reciboBruno.canal === null && (reciboBruno.envioErro ?? "").includes("nem e-mail"),
+      reciboBruno.canal === null && (reciboBruno.envioErro ?? "").startsWith("Sem e-mail"),
       "sem Telegram nem e-mail → registra que não há como avisar",
     );
     ok(r.avisados + r.semCanal === 2, `resumo do envio (${r.avisados} avisados, ${r.semCanal} sem canal)`);

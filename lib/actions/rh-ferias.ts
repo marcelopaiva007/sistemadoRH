@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { registrarAuditoria } from "@/lib/audit";
-import { dataDoFormulario, formatarData, somarDiasUTC } from "@/lib/datas";
+import { dataDoFormulario, formatarData, hojeUTC, somarDiasUTC } from "@/lib/datas";
 import { calcularFerias, diasForaDoPrazo, validarSolicitacaoFerias } from "@/lib/ferias";
 import { SELECT_AUSENCIAS_PARA_FERIAS, WHERE_AUSENCIAS_PARA_FERIAS } from "@/lib/ferias-clt";
+import { avisarDecisao } from "@/lib/avisos-decisao";
 import type { ActionResult } from "@/lib/constants";
 
 async function carregarContexto(empresaId: string, colaboradorId: string) {
@@ -124,6 +125,8 @@ export async function decidirFerias(
   id: string,
   decisao: "APROVADA" | "REPROVADA" | "CANCELADA",
   motivo?: string,
+  /** "Não avisar o colaborador" desta decisão. */
+  naoAvisar?: boolean,
 ): Promise<ActionResult> {
   const usuario = await requireEmpresaAccess(empresaId);
 
@@ -213,6 +216,20 @@ export async function decidirFerias(
     entidadeId: id,
     resumo: `Férias de ${solicitacao.colaborador.nome} (${formatarData(solicitacao.dataInicio)} a ${formatarData(solicitacao.dataFim)}) — ${decisao.toLowerCase()}.`,
     detalhes: motivo ? { motivo } : undefined,
+  });
+
+  const intervalo = `${formatarData(solicitacao.dataInicio)} a ${formatarData(solicitacao.dataFim)}`;
+  await avisarDecisao({
+    tipo: "ferias",
+    colaboradorId: solicitacao.colaboradorId,
+    naoAvisar,
+    texto:
+      (decisao === "APROVADA"
+        ? `Suas férias de ${intervalo} (${solicitacao.dias} dias) foram aprovadas. Volta ao trabalho em ${formatarData(somarDiasUTC(solicitacao.dataFim, 1))}.`
+        : decisao === "REPROVADA"
+          ? `O pedido de férias de ${intervalo} não foi aprovado.`
+          : `As férias de ${intervalo} foram canceladas.`) +
+      (decisao !== "APROVADA" && motivo?.trim() ? `\n\nMotivo: ${motivo.trim()}` : ""),
   });
 
   revalidatePath(`/rh/${empresaId}/colaboradores/${solicitacao.colaboradorId}`);
@@ -395,9 +412,10 @@ export async function conciliarSaldoFerias(
 
   let aUsar = totalAcumulado - diasAtuais;
   // aUsar === 0 quando o saldo informado bate com o total acumulado: o loop
-  // abaixo não cria nenhum registro (é exatamente o que o sistema já assumia
-  // sem lançamento nenhum), mas a auditoria abaixo registra que o RH conferiu
-  // e confirmou — vale mais que silêncio, mesmo sem SolicitacaoFerias criada.
+  // abaixo não cria nenhuma férias (é exatamente o que o sistema já assumia).
+  // Desde a v1.233.0 o "histórico conferido" fica gravado na ficha de qualquer
+  // jeito — antes, com saldo cheio, nada mudava e a pessoa continuava em "Sem
+  // histórico" para sempre.
   const observacoes = String(formData.get("observacoes") ?? "").trim();
   const agora = new Date();
   const registros: { periodoAquisitivoInicio: Date; dataInicio: Date; dataFim: Date; dias: number }[] = [];
@@ -420,8 +438,16 @@ export async function conciliarSaldoFerias(
     "não há registro de quando a pessoa efetivamente saiu de férias, só o saldo resultante." +
     (observacoes ? ` Nota do RH: ${observacoes}` : "");
 
-  await prisma.$transaction(
-    registros.map((r) =>
+  await prisma.$transaction([
+    prisma.colaborador.update({
+      where: { id: colaboradorId },
+      data: {
+        feriasConferidasEm: agora,
+        feriasConferidasPorNome: usuario?.name ?? null,
+        feriasSaldoConferido: diasAtuais,
+      },
+    }),
+    ...registros.map((r) =>
       prisma.solicitacaoFerias.create({
         data: {
           empresaId,
@@ -443,7 +469,7 @@ export async function conciliarSaldoFerias(
         },
       }),
     ),
-  );
+  ]);
 
   await registrarAuditoria({
     empresaId,
@@ -578,5 +604,162 @@ export async function registrarDobraPaga(
   revalidatePath(`/rh/${empresaId}/colaboradores/${solicitacao.colaboradorId}`);
   revalidatePath(`/rh/${empresaId}/ferias`);
   revalidatePath(`/rh/${empresaId}`);
+  return { ok: true };
+}
+
+/** O período aquisitivo FECHADO que começa em `inicioTexto` (AAAA-MM-DD). */
+async function periodoFechado(empresaId: string, colaboradorId: string, inicioTexto: string) {
+  const inicio = dataDoFormulario(inicioTexto);
+  const ctx = await carregarContexto(empresaId, colaboradorId);
+  if (!inicio || !ctx?.colaborador.dataAdmissao) return null;
+  const { periodos } = calcularFerias(ctx.colaborador.dataAdmissao, ctx.solicitacoes, undefined, ctx.ausencias);
+  const periodo = periodos.find((p) => p.inicio.getTime() === inicio.getTime());
+  return periodo ? { nome: ctx.colaborador.nome, periodo } : null;
+}
+
+function revalidarFerias(empresaId: string, colaboradorId: string) {
+  revalidatePath(`/rh/${empresaId}/colaboradores/${colaboradorId}`);
+  revalidatePath(`/rh/${empresaId}/ferias`);
+  revalidatePath(`/rh/${empresaId}/dashboard-geral`);
+  revalidatePath(`/rh/${empresaId}`);
+}
+
+/**
+ * "Ciente" do Quadro de avisos (v1.233.0): tira o período do cartão do
+ * Dashboard. Não é baixa de pendência — quando o período entra numa faixa, ele
+ * volta sozinho (`noDashboard`, lib/ferias-faixas.ts), marcado ou não.
+ */
+export async function marcarCienteFerias(
+  empresaId: string,
+  colaboradorId: string,
+  periodoInicio: string,
+  ciente: boolean,
+): Promise<ActionResult> {
+  const usuario = await requireEmpresaAccess(empresaId);
+  const alvo = await periodoFechado(empresaId, colaboradorId, periodoInicio);
+  if (!alvo) return { ok: false, error: "Período aquisitivo não encontrado para este colaborador." };
+
+  const chave = {
+    colaboradorId_periodoAquisitivoInicio: { colaboradorId, periodoAquisitivoInicio: alvo.periodo.inicio },
+  };
+  if (ciente) {
+    await prisma.cienciaFerias.upsert({
+      where: chave,
+      create: {
+        empresaId,
+        colaboradorId,
+        periodoAquisitivoInicio: alvo.periodo.inicio,
+        marcadaPorNome: usuario?.name ?? null,
+      },
+      update: { marcadaPorNome: usuario?.name ?? null, marcadaEm: new Date() },
+    });
+  } else {
+    await prisma.cienciaFerias.deleteMany({
+      where: { colaboradorId, periodoAquisitivoInicio: alvo.periodo.inicio },
+    });
+  }
+
+  await registrarAuditoria({
+    empresaId,
+    acao: "ATUALIZAR",
+    entidade: "CienciaFerias",
+    entidadeId: colaboradorId,
+    resumo: `Quadro de avisos de férias: ${alvo.nome}, período ${formatarData(alvo.periodo.inicio)} a ${formatarData(alvo.periodo.fim)} — ${ciente ? "RH ciente" : "ciente desfeito"}.`,
+  });
+  revalidarFerias(empresaId, colaboradorId);
+  return { ok: true };
+}
+
+/**
+ * Coloca um período "Em análise" — ou marca nova data, se já estiver (v1.233.0).
+ *
+ * Para o período que depende de definição de fora (jurídico, contabilidade). Sai
+ * das pendências até a data de revisão; saldo, prazos e férias lançadas não
+ * mudam. Ninguém é avisado: o motivo é do RH.
+ */
+export async function colocarFeriasEmAnalise(
+  empresaId: string,
+  colaboradorId: string,
+  periodoInicio: string,
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const usuario = await requireEmpresaAccess(empresaId);
+
+  const motivo = String(formData.get("motivo") ?? "").trim().slice(0, 1000);
+  if (motivo.length < 5) return { ok: false, error: "Escreva o motivo da análise (mínimo 5 caracteres)." };
+  const revisarEm = dataDoFormulario(formData.get("revisarEm"));
+  if (!revisarEm) return { ok: false, error: "Informe a data de revisão." };
+  if (revisarEm <= hojeUTC()) return { ok: false, error: "A data de revisão precisa ser depois de hoje." };
+
+  const alvo = await periodoFechado(empresaId, colaboradorId, periodoInicio);
+  if (!alvo) return { ok: false, error: "Período aquisitivo não encontrado para este colaborador." };
+  if (alvo.periodo.status === "EM_CURSO" || alvo.periodo.saldo === 0) {
+    return { ok: false, error: "Só um período completo e com saldo pode ficar em análise." };
+  }
+
+  const aberta = await prisma.analiseFerias.findFirst({
+    where: { colaboradorId, periodoAquisitivoInicio: alvo.periodo.inicio, encerradaEm: null },
+    select: { id: true, revisarEm: true, motivo: true },
+  });
+  if (aberta) {
+    await prisma.analiseFerias.update({ where: { id: aberta.id }, data: { motivo, revisarEm } });
+  } else {
+    await prisma.analiseFerias.create({
+      data: {
+        empresaId,
+        colaboradorId,
+        periodoAquisitivoInicio: alvo.periodo.inicio,
+        motivo,
+        revisarEm,
+        criadaPorId: usuario?.id ?? null,
+        criadaPorNome: usuario?.name ?? null,
+      },
+    });
+  }
+
+  const periodo = `período ${formatarData(alvo.periodo.inicio)} a ${formatarData(alvo.periodo.fim)}`;
+  await registrarAuditoria({
+    empresaId,
+    acao: aberta ? "ATUALIZAR" : "CRIAR",
+    entidade: "AnaliseFerias",
+    entidadeId: colaboradorId,
+    resumo: aberta
+      ? `Análise das férias de ${alvo.nome} (${periodo}) prorrogada de ${formatarData(aberta.revisarEm)} para ${formatarData(revisarEm)}.`
+      : `Férias de ${alvo.nome} (${periodo}) colocadas em análise até ${formatarData(revisarEm)}.`,
+    detalhes: { motivo, ...(aberta && aberta.motivo !== motivo ? { motivoAnterior: aberta.motivo } : {}) },
+  });
+  revalidarFerias(empresaId, colaboradorId);
+  return { ok: true };
+}
+
+/** Encerra a análise: o período volta à situação normal na mesma hora. */
+export async function encerrarAnaliseFerias(empresaId: string, analiseId: string): Promise<ActionResult> {
+  const usuario = await requireEmpresaAccess(empresaId);
+  const analise = await prisma.analiseFerias.findFirst({
+    where: { id: analiseId, empresaId, encerradaEm: null },
+    select: {
+      id: true,
+      colaboradorId: true,
+      periodoAquisitivoInicio: true,
+      motivo: true,
+      colaborador: { select: { nome: true } },
+    },
+  });
+  if (!analise) return { ok: false, error: "Esta análise não existe ou já foi encerrada." };
+
+  await prisma.analiseFerias.update({
+    where: { id: analise.id },
+    data: { encerradaEm: new Date(), encerradaPorNome: usuario?.name ?? null },
+  });
+  await registrarAuditoria({
+    empresaId,
+    acao: "ATUALIZAR",
+    entidade: "AnaliseFerias",
+    entidadeId: analise.colaboradorId,
+    resumo: `Análise das férias de ${analise.colaborador.nome} (período iniciado em ${formatarData(analise.periodoAquisitivoInicio)}) encerrada.`,
+    detalhes: { motivo: analise.motivo },
+  });
+  revalidarFerias(empresaId, analise.colaboradorId);
   return { ok: true };
 }

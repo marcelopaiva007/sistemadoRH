@@ -7,21 +7,23 @@
 //
 // Como funciona agora: quando `sendEmail` recusa o aviso por COTA, o recibo
 // ganha `emailNaFilaDesde` (lib/contracheques/envio.ts). Este módulo, chamado
-// pelo cron /api/cron/fila-email-contracheque, manda de novo SÓ o e-mail — o
-// Telegram, se havia, já saiu na hora — do mais antigo para o mais novo,
-// enquanto houver saldo no dia. Conseguiu: limpa a fila. Bateu no teto de
+// pelo cron /api/cron/fila-email-contracheque, manda o e-mail e, com ele, o
+// aviso do Telegram (desde a v1.233.0 o Telegram espera o e-mail sair) — do
+// mais antigo para o mais novo, enquanto houver saldo no dia. Recibo anterior
+// à v1.233.0 já foi avisado no Telegram na hora (`canal` TELEGRAM) e não é
+// avisado de novo. Conseguiu: limpa a fila. Bateu no teto de
 // novo: para e tenta na próxima rodada. Falha permanente (endereço inválido,
 // suprimido): sai da fila com o erro gravado, para o RH ver na linha.
 //
 // O link é o MESMO token que já estava no recibo — sem rotacionar. O e-mail
-// precisa sair mesmo quando o Telegram avisou: o aviso do Telegram só diz que
-// o contracheque "chegou no e-mail", e o link de assinatura vai no e-mail.
+// é o que importa: o aviso do Telegram só diz que o contracheque "chegou no
+// e-mail", e o link de assinatura vai no e-mail.
 
 import { prisma } from "@/lib/prisma";
 import { orcamentoRestanteHoje, sendEmail } from "@/lib/email";
 import { gerarTokenAssinatura } from "./token-auth";
 import { rotuloDoContracheque } from "./situacao";
-import { montarCorpoEmailContracheque, obterUrlBase } from "./envio";
+import { avisarNoTelegram, erroSoTelegram, montarCorpoEmailContracheque, obterUrlBase } from "./envio";
 
 /** Teto de e-mails por rodada — cabe nos 300 s da função com folga. */
 const MAXIMO_POR_RODADA = 150;
@@ -65,6 +67,7 @@ export async function processarFilaEmailContracheque(): Promise<{
         select: {
           nome: true,
           email: true,
+          telegramChatId: true,
           ativo: true,
           empresa: { select: { marca: { select: { nome: true } } } },
         },
@@ -107,13 +110,27 @@ export async function processarFilaEmailContracheque(): Promise<{
 
     if (res.ok) {
       enviados++;
+      let noTelegram = r.canal === "TELEGRAM" || r.canal === "AMBOS";
+      let envioErro: string | null = null;
+      if (!noTelegram && r.colaborador.telegramChatId) {
+        const tg = await avisarNoTelegram({
+          reciboId: r.id,
+          chatId: r.colaborador.telegramChatId,
+          nome: r.colaborador.nome,
+          email: r.colaborador.email,
+          ref,
+          marca,
+        });
+        noTelegram = tg.ok;
+        if (!tg.ok) envioErro = erroSoTelegram(tg.erro ?? "");
+      }
       await prisma.reciboContracheque.update({
         where: { id: r.id },
         data: {
           tokenAssinatura: token,
           emailNaFilaDesde: null,
-          envioErro: null,
-          canal: r.canal === "TELEGRAM" || r.canal === "AMBOS" ? "AMBOS" : "EMAIL",
+          envioErro,
+          canal: noTelegram ? "AMBOS" : "EMAIL",
           // O prazo de 5 dias conta de quando o link chegou de fato.
           enviadoEm: new Date(),
         },

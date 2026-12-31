@@ -55,7 +55,7 @@ export function PainelSetorView({ painel, rotuloEscopo }: { painel: PainelDoSeto
           complemento={`na janela de ${painel.janelaMeses} meses`}
         />
         <Indicador
-          rotulo="Férias vencidas"
+          rotulo="Férias em dobra"
           valor={resumo.feriasVencidas}
           estado={resumo.feriasVencidas > 0 ? "alerta" : "padrao"}
         />

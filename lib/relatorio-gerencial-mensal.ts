@@ -323,7 +323,7 @@ export function pontosDeAtencao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAc
     pts.push(`eNPS negativo (${p.enps.geral.score}): mais detratores que promotores — tende a virar pedido de demissão nos próximos meses.`);
   }
   const ferias = p.pendencias.find((x) => x.rotulo === ROTULOS_PENDENCIA.feriasVencidas);
-  if (ferias) pts.push(`${ferias.total} ${ferias.total === 1 ? "pessoa está" : "pessoas estão"} com férias vencidas — risco de pagar em dobro (CLT art. 137).`);
+  if (ferias) pts.push(`${ferias.total} ${ferias.total === 1 ? "pessoa está" : "pessoas estão"} com férias em dobra ou perto do prazo (CLT art. 137).`);
   if (p.sinais.criticos > 0) pts.push(`${p.sinais.criticos} sinal(is) crítico(s) aberto(s) na Central de Sinais.`);
   if (p.sinais.parados > 0) pts.push(`${p.sinais.parados} sinal(is) aberto(s) há mais de ${DIAS_SINAL_PARADO} dias sem dono.`);
   if (p.semCausaNoMes > 0) pts.push(`${p.semCausaNoMes} saída(s) do mês sem causa registrada — sem isso não dá para saber o porquê.`);
@@ -393,7 +393,7 @@ export function planoDeAcao(p: Omit<Panorama, "pontosDeAtencao" | "planoDeAcao" 
   }
   const ferias = p.pendencias.find((x) => x.rotulo === ROTULOS_PENDENCIA.feriasVencidas);
   if (ferias) {
-    add("ferias-vencidas", `Programar as férias das ${ferias.total} pessoas com férias vencidas antes que vire pagamento em dobro.`, "RH + gestores", 15);
+    add("ferias-vencidas", `Programar as férias das ${ferias.total} pessoas em dobra ou perto do prazo.`, "RH + gestores", 15);
   }
   const prazos = p.pendencias.filter((x) => x.rotulo !== ROTULOS_PENDENCIA.feriasVencidas);
   if (prazos.length) {

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CaixaNaoAvisar } from "./botao-decisao";
 import type { ActionResult } from "@/lib/constants";
 
 /**
@@ -44,7 +45,18 @@ export type ItemDeDecisao = {
   rotuloAprovar?: string;
   rotuloReprovar?: string;
   motivoObrigatorio?: boolean;
-  onDecidir: (decisao: "APROVADA" | "REPROVADA", motivo?: string) => Promise<ActionResult>;
+  /**
+   * O aviso ao colaborador deste tipo está ligado: a linha ganha a caixa "Não
+   * avisar o colaborador". Desligado, não há o que perguntar.
+   */
+  podeAvisar?: boolean;
+  /** Ação própria da fila, ao lado do anexo (ex.: ajustar as horas do atestado). */
+  extra?: ReactNode;
+  onDecidir: (
+    decisao: "APROVADA" | "REPROVADA",
+    motivo?: string,
+    naoAvisar?: boolean,
+  ) => Promise<ActionResult>;
 };
 
 function diasDesde(data: Date): string {
@@ -122,12 +134,13 @@ function ItemDaFila({ item }: { item: ItemDeDecisao }) {
   const [motivo, setMotivo] = useState("");
   const [pedindoMotivo, setPedindoMotivo] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [naoAvisar, setNaoAvisar] = useState(false);
   const rotuloAprovar = item.rotuloAprovar ?? "Aprovar";
   const rotuloReprovar = item.rotuloReprovar ?? "Reprovar";
 
   async function decidir(decisao: "APROVADA" | "REPROVADA", comMotivo?: string) {
     setEnviando(true);
-    const resultado = await item.onDecidir(decisao, comMotivo);
+    const resultado = await item.onDecidir(decisao, comMotivo, naoAvisar);
     setEnviando(false);
     if (resultado.ok) {
       // Simétrico aos dois rótulos: "Devolvido ao colaborador" mentia em
@@ -185,6 +198,12 @@ function ItemDaFila({ item }: { item: ItemDeDecisao }) {
               {item.anexo.nome}
             </a>
           )}
+          {item.extra && <div className="mt-1">{item.extra}</div>}
+          {item.podeAvisar && (
+            <div className="mt-1.5">
+              <CaixaNaoAvisar marcada={naoAvisar} onMudar={setNaoAvisar} />
+            </div>
+          )}
         </div>
 
         <div className="flex shrink-0 gap-2 sm:justify-end">
@@ -206,7 +225,9 @@ function ItemDaFila({ item }: { item: ItemDeDecisao }) {
             onChange={(e) => setMotivo(e.target.value)}
             placeholder={
               item.motivoObrigatorio
-                ? "O que precisa ser corrigido? (o colaborador vai ler isto)"
+                ? item.podeAvisar && !naoAvisar
+                  ? "O que precisa ser corrigido? (o colaborador vai ler isto)"
+                  : "O que precisa ser corrigido? (fica só na auditoria)"
                 : "Motivo da recusa (fica no histórico)"
             }
             className="max-w-md"

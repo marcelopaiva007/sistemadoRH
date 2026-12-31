@@ -18,6 +18,10 @@ import {
   tipoAusenciaLabel,
 } from "@/lib/constants-dp";
 import { formatarData } from "@/lib/datas";
+import { rotuloDuracao } from "@/lib/abono-periodo";
+import { CamposDuracao } from "@/components/campos-duracao";
+import { EditarDuracaoAusencia } from "@/components/editar-duracao-ausencia";
+import { BotaoDecisao } from "@/components/padroes/botao-decisao";
 import { Campo, CampoCheckbox, CampoData, CampoSelect, CampoTexto, FormularioAction } from "./campos";
 import { BotaoExcluir } from "./dependentes-card";
 
@@ -28,6 +32,9 @@ type Ausencia = {
   dataFim: Date;
   dias: number;
   abonada: boolean;
+  periodo: string | null;
+  horaInicio: string | null;
+  horaFim: string | null;
   cid: string | null;
   profissional: string | null;
   registroProfissional: string | null;
@@ -43,10 +50,12 @@ export function AusenciasCard({
   empresaId,
   colaboradorId,
   ausencias,
+  podeAvisar,
 }: {
   empresaId: string;
   colaboradorId: string;
   ausencias: Ausencia[];
+  podeAvisar: boolean;
 }) {
   const [novoAberto, setNovoAberto] = useState(false);
 
@@ -84,6 +93,7 @@ export function AusenciasCard({
                   <CampoData name="dataInicio" label="Início" />
                   <CampoData name="dataFim" label="Fim" />
                 </div>
+                <CamposDuracao idPrefixo="nova-ausencia" />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <CampoTexto name="profissional" label="Profissional emitente" placeholder="Ex: Dra. Ana Souza" />
                   <CampoTexto name="registroProfissional" label="CRM / CRO" />
@@ -111,7 +121,7 @@ export function AusenciasCard({
                 <TableRow>
                   <TableHead>Tipo</TableHead>
                   <TableHead>Período</TableHead>
-                  <TableHead className="text-right">Dias</TableHead>
+                  <TableHead className="text-right">Duração</TableHead>
                   <TableHead>Atestado</TableHead>
                   <TableHead>Situação</TableHead>
                   <TableHead className="w-40 text-right">Ações</TableHead>
@@ -129,7 +139,14 @@ export function AusenciasCard({
                     <TableCell className="tabular-nums">
                       {formatarData(a.dataInicio)} — {formatarData(a.dataFim)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{a.dias}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {rotuloDuracao(a, a.dias)}
+                      {a.status === "PENDENTE" && (
+                        <span className="mt-1 block">
+                          <EditarDuracaoAusencia empresaId={empresaId} ausencia={a} />
+                        </span>
+                      )}
+                    </TableCell>
                     <TableCell>
                       {a.arquivo ? (
                         <a
@@ -152,29 +169,28 @@ export function AusenciasCard({
                       <div className="flex justify-end gap-1">
                         {a.status === "PENDENTE" && (
                           <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={async () => {
-                                const r = await decidirAusencia(empresaId, a.id, "APROVADA");
-                                if (r.ok) toast.success("Ausência aprovada.");
-                                else toast.error(r.error);
-                              }}
+                            <BotaoDecisao
+                              titulo="Aprovar ausência"
+                              podeAvisar={podeAvisar}
+                              sucesso="Ausência aprovada."
+                              onConfirmar={(motivo, naoAvisar) =>
+                                decidirAusencia(empresaId, a.id, "APROVADA", motivo, naoAvisar)
+                              }
                             >
                               <Check className="size-4" />
                               Aprovar
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={async () => {
-                                const r = await decidirAusencia(empresaId, a.id, "REPROVADA");
-                                if (r.ok) toast.success("Ausência reprovada.");
-                                else toast.error(r.error);
-                              }}
+                            </BotaoDecisao>
+                            <BotaoDecisao
+                              titulo="Reprovar ausência"
+                              motivo="obrigatorio"
+                              podeAvisar={podeAvisar}
+                              sucesso="Ausência reprovada."
+                              onConfirmar={(motivo, naoAvisar) =>
+                                decidirAusencia(empresaId, a.id, "REPROVADA", motivo, naoAvisar)
+                              }
                             >
                               <X className="size-4" />
-                            </Button>
+                            </BotaoDecisao>
                           </>
                         )}
                         <BotaoExcluir

@@ -16,6 +16,9 @@ import {
   definirEnvioAutomatico,
   definirEmailDoLembrete,
 } from "@/lib/actions/rh-lembretes";
+import { CartaoDecisoes, CartaoFerias, type Decisao } from "./cartoes-avisos";
+import type { AvisosFeriasRH } from "@/lib/configuracao-avisos";
+import type { FaixasFerias } from "@/lib/ferias-faixas";
 import type { CanalDoLembrete } from "@/lib/canal-lembretes";
 import { rodarCobrancaAgora } from "@/lib/actions/rh-cobranca-cadastro";
 import type { ChaveLembrete } from "@/lib/cron-horario";
@@ -37,10 +40,16 @@ type Lembrete = {
 export function LembretesView({
   empresaId,
   lembretes,
+  decisoes,
+  faixas,
+  avisosFerias,
   podeConfigurar,
 }: {
   empresaId: string;
   lembretes: Lembrete[];
+  decisoes: Decisao[];
+  faixas: FaixasFerias;
+  avisosFerias: AvisosFeriasRH;
   podeConfigurar: boolean;
 }) {
   return (
@@ -68,6 +77,13 @@ export function LembretesView({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
+        <CartaoDecisoes empresaId={empresaId} decisoes={decisoes} podeConfigurar={podeConfigurar} />
+        <CartaoFerias
+          empresaId={empresaId}
+          faixas={faixas}
+          avisos={avisosFerias}
+          podeConfigurar={podeConfigurar}
+        />
         {lembretes.map((l) => (
           <CartaoLembrete key={l.chave} empresaId={empresaId} lembrete={l} podeConfigurar={podeConfigurar} />
         ))}

@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { sendTelegramMessage } from "@/lib/telegram";
 import { rotuloDoContracheque } from "./situacao";
-import { PRAZO_DIAS_CORRIDOS } from "./envio";
+import { PRAZO_DIAS_CORRIDOS, WHERE_EMAIL_JA_SAIU } from "./envio";
 
 function primeiroNome(nome: string): string {
   return (nome.split(" ")[0] ?? "").toLowerCase().replace(/^\p{L}/u, (c) => c.toUpperCase());
@@ -85,6 +85,9 @@ export async function rodadaLembreteContracheque(agora = new Date()): Promise<{
     where: {
       enviadoEm: { not: null },
       confirmadoEm: null,
+      // Os dias 2, 4 e 5 contam da SAÍDA DO E-MAIL: enquanto ele está na fila
+      // (ou não saiu), não há o que cobrar. A fila regrava `enviadoEm` ao sair.
+      ...WHERE_EMAIL_JA_SAIU,
       colaborador: {
         ativo: true,
         telegramChatId: { not: null },

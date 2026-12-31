@@ -91,6 +91,8 @@ export async function importarEventosDerivados(
         empresaId,
         abonada: false,
         status: "APROVADA",
+        // Ausência de algumas horas não é dia de falta — nem tira o DSR.
+        periodo: null,
         dataInicio: { lte: fim },
         // 6 dias antes do mês (26/11/2026): a semana do DSR perdido que começou
         // no mês anterior precisa das faltas dela para saber em que mês cai a

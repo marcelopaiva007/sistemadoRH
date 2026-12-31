@@ -1,5 +1,7 @@
 "use client";
 
+import { QuadroFerias } from "@/components/quadro-ferias";
+import type { LinhaQuadro } from "@/lib/ferias-carteira";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useState } from "react";
@@ -65,7 +67,15 @@ function Cartao({
   );
 }
 
-export function DashboardGeralView({ empresaId, dados }: { empresaId: string; dados: DadosDoDashboard }) {
+export function DashboardGeralView({
+  empresaId,
+  dados,
+  quadroFerias,
+}: {
+  empresaId: string;
+  dados: DadosDoDashboard;
+  quadroFerias: LinhaQuadro[];
+}) {
   // Os links levam o mesmo recorte de marca/CNPJ que está na URL.
   const filtro = useSearchParams().get("empresas");
   const link = (slug: string) => `/rh/${empresaId}/${slug}${filtro ? `?empresas=${filtro}` : ""}`;
@@ -123,6 +133,8 @@ export function DashboardGeralView({ empresaId, dados }: { empresaId: string; da
           </>
         )}
       </div>
+
+      <QuadroFerias linhas={quadroFerias} onde="dashboard" hrefTudo={link("ferias")} />
 
       <div className={"grid gap-4" + (c ? " xl:grid-cols-2" : "")}>
         <Card>
