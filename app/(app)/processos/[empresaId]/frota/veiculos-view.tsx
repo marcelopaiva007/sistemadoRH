@@ -84,6 +84,11 @@ export type VeiculoNaTela = {
   motoristaColaboradorId: string | null;
   /** Nome do motorista VINCULADO ao cadastro de colaboradores. */
   motoristaNome: string | null;
+  /** Motorista que não é colaborador (v1.233.0). */
+  motoristaExternoId: string | null;
+  /** Quem aparece em "Com quem está" é externo. */
+  comExterno: boolean;
+  observacoes: string | null;
   empresaId: string;
   ufEmplacamento: string | null;
   propriedade: string;
@@ -168,6 +173,7 @@ export function VeiculosView({
   empresaId,
   veiculos,
   condutores,
+  externos,
   empresas,
   colaboradores,
   empresasParam,
@@ -176,6 +182,8 @@ export function VeiculosView({
   empresaId: string;
   veiculos: VeiculoNaTela[];
   condutores: { id: string; nome: string }[];
+  /** Motoristas externos ativos — para escolher sem recadastrar. */
+  externos: { id: string; nome: string }[];
   empresas: EmpresaDoGrupo[];
   /**
    * Todas as empresas ativas do grupo — destino possível ao MUDAR o veículo de
@@ -336,7 +344,19 @@ export function VeiculosView({
         setor: form.setor ?? null,
         emplacado: form.emplacado === "sim",
         motoristaInformado: form.motoristaInformado ?? null,
-        motoristaColaboradorId: form.motoristaColaboradorId || null,
+        // Um select só: "c:<id>" colaborador, "e:<id>" externo já cadastrado,
+        // "novo" externo digitado agora.
+        motoristaColaboradorId: form.motorista?.startsWith("c:") ? form.motorista.slice(2) : null,
+        motoristaExternoId: form.motorista?.startsWith("e:") ? form.motorista.slice(2) : null,
+        motoristaExternoNovo:
+          form.motorista === "novo"
+            ? {
+                nome: form.externoNome ?? "",
+                cpf: form.externoCpf ?? null,
+                telefone: form.externoTelefone ?? null,
+                empresa: form.externoEmpresa ?? null,
+              }
+            : null,
         semPlaca: !form.id && form.semPlaca === "sim",
         tipo: form.tipo || null,
         observacoes: form.observacoes ?? null,
@@ -538,12 +558,22 @@ export function VeiculosView({
               </select>
             </label>
             <label className="text-xs text-muted-foreground">
-              Motorista (do cadastro de colaboradores)
-              <select {...campo("motoristaColaboradorId")} className={CAMPO}>
+              Motorista
+              <select {...campo("motorista")} className={CAMPO}>
                 <option value="">— sem motorista definido —</option>
-                {colaboradores.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nome}</option>
-                ))}
+                <option value="novo">+ Motorista externo (não é colaborador)</option>
+                {externos.length > 0 && (
+                  <optgroup label="Externos já cadastrados">
+                    {externos.map((c) => (
+                      <option key={c.id} value={`e:${c.id}`}>{c.nome}</option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label="Colaboradores">
+                  {colaboradores.map((c) => (
+                    <option key={c.id} value={`c:${c.id}`}>{c.nome}</option>
+                  ))}
+                </optgroup>
               </select>
               <span className="mt-0.5 block text-xs text-muted-foreground/80">
                 {form.motoristaInformado
@@ -551,6 +581,31 @@ export function VeiculosView({
                   : "Quem dirige o carro. O termo formal de alocação é na aba Condutores."}
               </span>
             </label>
+            {form.motorista === "novo" && (
+              <fieldset className="grid gap-3 rounded-md border border-border p-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-4">
+                <legend className="px-1 text-xs font-medium text-foreground">Motorista externo</legend>
+                <label className="text-xs text-muted-foreground">
+                  Nome (obrigatório)
+                  <input {...campo("externoNome")} className={CAMPO} />
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  CPF
+                  <input {...campo("externoCpf")} className={CAMPO} inputMode="numeric" />
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  Telefone
+                  <input {...campo("externoTelefone")} className={CAMPO} inputMode="tel" />
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  Empresa em que trabalha
+                  <input {...campo("externoEmpresa")} className={CAMPO} />
+                </label>
+                <p className="text-xs text-muted-foreground/80 sm:col-span-2 lg:col-span-4">
+                  Não entra na contagem de colaboradores, folha, ponto nem férias. A CNH se completa
+                  na aba Condutores.
+                </p>
+              </fieldset>
+            )}
             <label className="text-xs text-muted-foreground">
               UF de emplacamento
               <input {...campo("ufEmplacamento")} className={CAMPO} maxLength={2} placeholder="SP" />
@@ -842,6 +897,7 @@ export function VeiculosView({
                             sem motorista definido — a multa não terá a quem indicar
                           </span>
                         )}
+                      {v.comExterno && <Badge variant="outline" className="ml-2">externo</Badge>}
                     </TableCell>
                     <TableCell>
                       {v.vencimentoMaisProximo ? (
@@ -932,7 +988,12 @@ export function VeiculosView({
                               setor: v.setor ?? "",
                               emplacado: v.emplacado ? "sim" : "",
                               motoristaInformado: v.motoristaInformado ?? "",
-                              motoristaColaboradorId: v.motoristaColaboradorId ?? "",
+                              motorista: v.motoristaColaboradorId
+                                ? `c:${v.motoristaColaboradorId}`
+                                : v.motoristaExternoId
+                                  ? `e:${v.motoristaExternoId}`
+                                  : "",
+                              observacoes: v.observacoes ?? "",
                               tipo: v.tipo ?? "",
                               empresaDestino: v.empresaId,
                               proprietarioNome: v.proprietarioNome ?? "",

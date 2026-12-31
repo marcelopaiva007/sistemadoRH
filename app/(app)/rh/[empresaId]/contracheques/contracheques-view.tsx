@@ -37,6 +37,8 @@ import { cn } from "@/lib/utils";
 import {
   cobrarPendentesTelegramAction,
   enviarContrachequesAction,
+  previaEnvioContrachequesAction,
+  type PreviaEnvio,
   invalidarAssinaturaContrachequeAction,
   reenviarEmailContrachequeAction,
 } from "@/lib/actions/rh-contracheques";
@@ -77,6 +79,8 @@ export type LinhaContracheque = {
   telegramMotivo: string | null;
   /** O e-mail do aviso está na fila do teto diário e sai sozinho. */
   emailNaFila: boolean;
+  /** O e-mail do link já saiu — só então dá para cobrar no Telegram. */
+  emailSaiu: boolean;
   temEmail: boolean;
   email: string | null;
   folha: string;
@@ -123,7 +127,7 @@ const FILTROS: { valor: Filtro; rotulo: string }[] = [
   // pedido da OS (item 4, reforçado em 19/11): é a lista de quem o RH precisa
   // cobrar. O chip "Telegram bloqueado" separa só o segundo caso.
   { valor: "BLOQUEADO", rotulo: "Bloqueados" },
-  { valor: "SEM_CANAL", rotulo: "Sem contato" },
+  { valor: "SEM_CANAL", rotulo: "E-mail não saiu" },
   { valor: "NA_FILA", rotulo: "Na fila do e-mail" },
   { valor: "TELEGRAM_BLOQUEADO", rotulo: "Telegram bloqueado" },
 ];
@@ -232,6 +236,17 @@ export function ContrachequesView({
     router.push(`?${p.toString()}`);
   };
 
+  // O que vai acontecer com este envio, para o RH confirmar (O.S. 31/12/2026).
+  const [previa, setPrevia] = useState<PreviaEnvio | null>(null);
+  const [conferindo, setConferindo] = useState(false);
+  const conferirEnvio = async () => {
+    setConferindo(true);
+    const r = await previaEnvioContrachequesAction(empresaId, alvoEnvio);
+    setConferindo(false);
+    if (r.ok) setPrevia(r.previa);
+    else toast.error(r.error);
+  };
+
   // Disparo em lote inicial
   const enviar = (ids: string[], marca: string) => {
     if (!competencia || ids.length === 0) return;
@@ -245,8 +260,8 @@ export function ContrachequesView({
       }
       const partes = [`${r.avisados} avisado(s)`];
       if (r.jaEnviados) partes.push(`${r.jaEnviados} já tinham sido avisados (não foram de novo)`);
-      if (r.naFila) partes.push(`${r.naFila} e-mail(s) na fila do teto diário — saem sozinhos`);
-      if (r.semCanal) partes.push(`${r.semCanal} sem e-mail`);
+      if (r.naFila) partes.push(`${r.naFila} na fila do teto diário — e-mail e Telegram saem juntos, sozinhos`);
+      if (r.semCanal) partes.push(`${r.semCanal} não saíram (sem e-mail ou recusado)`);
       if (r.jaConfirmados) partes.push(`${r.jaConfirmados} já tinham assinado`);
       if (r.falhas) partes.push(`${r.falhas} com falha`);
       (r.semCanal || r.falhas || r.naFila ? toast.warning : toast.success)(partes.join(" · "));
@@ -258,9 +273,9 @@ export function ContrachequesView({
   // Cobrança no Telegram em lote
   const cobrarTodosPendentes = () => {
     if (!competencia) return;
-    const pendentesComTelegram = visiveis.filter((l) => l.situacao !== "CONFIRMADO" && l.temTelegram);
+    const pendentesComTelegram = visiveis.filter((l) => l.situacao !== "CONFIRMADO" && l.temTelegram && l.emailSaiu);
     if (pendentesComTelegram.length === 0) {
-      toast.info("Nenhum colaborador pendente com Telegram vinculado para cobrar.");
+      toast.info("Ninguém para cobrar: precisa ter o e-mail já enviado e o Telegram vinculado.");
       return;
     }
 
@@ -465,12 +480,8 @@ export function ContrachequesView({
               </label>
 
               <Button
-                disabled={alvoEnvio.length === 0 || enviando}
-                onClick={() => {
-                  if (confirm(`Enviar o e-mail de assinatura de ${mesAno(competencia!)} para ${alvoEnvio.length} colaborador(es)?`)) {
-                    enviar(alvoEnvio, "todos");
-                  }
-                }}
+                disabled={alvoEnvio.length === 0 || enviando || conferindo}
+                onClick={conferirEnvio}
               >
                 <Send className="size-4 mr-1.5" aria-hidden />
                 {emEnvio === "todos"
@@ -531,8 +542,8 @@ export function ContrachequesView({
                     .join(" · ")})`}
                 .{" "}
                 {usoEmail.restantes === 0
-                  ? "Hoje não sai mais e-mail: envie amanhã cedo, para o colaborador não ser avisado no Telegram de um e-mail que não chegou."
-                  : "Antes de enviar, confira se a quantidade cabe no saldo."}
+                  ? "Hoje não sai mais e-mail: o que você enviar entra na fila e sai sozinho amanhã cedo, com o Telegram junto."
+                  : "O que passar do saldo entra na fila e sai sozinho, com o Telegram junto."}
               </span>
             </div>
           )}
@@ -739,12 +750,17 @@ export function ContrachequesView({
                       <Badge variant="secondary" className={cn("font-medium", COR[l.situacao])}>
                         {SITUACAO_LABEL[l.situacao]}
                       </Badge>
+                      {!l.temEmail && l.situacao !== "CONFIRMADO" && (
+                        <span className="mt-1 block text-xs font-medium text-destructive">
+                          Sem e-mail — cadastrar antes de enviar
+                        </span>
+                      )}
                       {l.bloqueado && (
                         <span className="mt-1 flex items-center gap-1 text-xs text-red-600 font-medium">
                           <Lock className="size-3" /> Bloqueado (5 erros)
                         </span>
                       )}
-                      {l.envioErro && l.situacao !== "CONFIRMADO" && (
+                      {l.envioErro && l.temEmail && l.situacao !== "CONFIRMADO" && (
                         <span className="mt-1 block text-xs text-destructive">{l.envioErro}</span>
                       )}
                       {l.invalidacoes && l.invalidacoes.length > 0 && (
@@ -826,7 +842,7 @@ export function ContrachequesView({
                           </>
                         ) : (
                           <>
-                            {l.temTelegram && (
+                            {l.temTelegram && l.emailSaiu && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1052,6 +1068,50 @@ export function ContrachequesView({
               disabled={salvandoInvalidacao || motivoInvalidacao.trim().length < TAMANHO_MINIMO_MOTIVO_INVALIDACAO}
             >
               {salvandoInvalidacao ? "Invalidando..." : "Confirmar Invalidação"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!previa} onOpenChange={(aberto) => !aberto && setPrevia(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Enviar contracheques de {competencia ? mesAno(competencia) : ""}</DialogTitle>
+            <DialogDescription>
+              O e-mail leva o link de assinatura. O aviso no Telegram só sai depois que o e-mail sair.
+            </DialogDescription>
+          </DialogHeader>
+          {previa && (
+            <ul className="space-y-2 text-sm">
+              <li>
+                <b>{previa.saemHoje} saem agora</b> — o saldo de hoje é de {previa.saldo} e-mail(s).
+              </li>
+              {previa.vaoParaFila > 0 && (
+                <li>
+                  <b>{previa.vaoParaFila} vão para a fila</b> e saem sozinhos no próximo dia com saldo,
+                  e-mail e Telegram juntos.
+                </li>
+              )}
+              {previa.semEmail.length > 0 && (
+                <li className="text-destructive">
+                  <b>{previa.semEmail.length} não saem</b>, sem e-mail na ficha:{" "}
+                  {previa.semEmail.join(", ")}.
+                </li>
+              )}
+            </ul>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPrevia(null)}>
+              Cancelar
+            </Button>
+            <Button
+              disabled={!previa || previa.saemHoje + previa.vaoParaFila === 0}
+              onClick={() => {
+                setPrevia(null);
+                enviar(alvoEnvio, "todos");
+              }}
+            >
+              Confirmar envio
             </Button>
           </DialogFooter>
         </DialogContent>

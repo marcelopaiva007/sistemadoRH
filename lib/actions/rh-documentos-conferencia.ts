@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { registrarAuditoria } from "@/lib/audit";
 import { removerDoBlob } from "@/lib/blob";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { avisarDecisao } from "@/lib/avisos-decisao";
 import { tipoDocumentoLabel } from "@/lib/constants-dp";
 import type { ActionResult } from "@/lib/constants";
 
@@ -70,6 +70,8 @@ export async function devolverDocumento(
   empresaId: string,
   id: string,
   motivo: string,
+  /** "Não avisar o colaborador" desta decisão. O motivo continua obrigatório. */
+  naoAvisar?: boolean,
 ): Promise<ActionResult> {
   await requireEmpresaAccess(empresaId);
 
@@ -99,14 +101,14 @@ export async function devolverDocumento(
 
   // Sem aviso, a pessoa só descobre a devolução se voltar ao portal por conta
   // própria — e o documento simplesmente nunca chega.
-  if (doc.colaborador.telegramChatId) {
-    await sendTelegramMessage(
-      doc.colaborador.telegramChatId,
-      `Olá, ${doc.colaborador.nome.split(" ")[0]}! O RH precisa que você reenvie seu documento ` +
-        `(${tipoDocumentoLabel(doc.tipo)}).\n\nMotivo: ${texto}\n\n` +
-        `É só enviar /portal aqui para abrir o sistema e anexar de novo.`,
-    );
-  }
+  await avisarDecisao({
+    tipo: "documentos",
+    colaboradorId: doc.colaboradorId,
+    naoAvisar,
+    texto:
+      `O RH precisa que você reenvie seu documento (${tipoDocumentoLabel(doc.tipo)}).\n\nMotivo: ${texto}\n\n` +
+      `É só enviar /portal aqui para abrir o sistema e anexar de novo.`,
+  });
 
   revalidatePath(`/rh/${empresaId}/aprovacoes`);
   revalidatePath(`/rh/${empresaId}/colaboradores/${doc.colaboradorId}`);

@@ -1,5 +1,6 @@
 import { empresasVisiveis, requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { prisma } from "@/lib/prisma";
+import { avisosDeDecisao } from "@/lib/configuracao-avisos";
 import { AprovacoesView } from "./aprovacoes-view";
 
 // Central de aprovações: tudo que espera uma decisão do RH/gestor num lugar só
@@ -29,7 +30,7 @@ export default async function AprovacoesPage({
   const escopoIds = pedidas.length === 0 ? visiveis : pedidas.filter((id) => visiveis.includes(id));
   const escopo = { in: escopoIds };
 
-  const [ferias, ausencias, documentos, decididasRecentes, tratamentosPonto] = await Promise.all([
+  const [ferias, ausencias, documentos, decididasRecentes, tratamentosPonto, avisos] = await Promise.all([
     prisma.solicitacaoFerias.findMany({
       where: { empresaId: escopo, status: "PENDENTE" },
       orderBy: { dataInicio: "asc" },
@@ -61,6 +62,9 @@ export default async function AprovacoesPage({
         dataFim: true,
         dias: true,
         abonada: true,
+        periodo: true,
+        horaInicio: true,
+        horaFim: true,
         observacoes: true,
         registradoPorNome: true,
         createdAt: true,
@@ -122,6 +126,9 @@ export default async function AprovacoesPage({
         origem: true,
         tipoMarcacao: true,
         horaSolicitada: true,
+        periodo: true,
+        horaInicio: true,
+        horaFim: true,
         createdAt: true,
         // Evidência do pedido (OS de 23/11/2026) — abrir antes de decidir.
         arquivo: { select: { id: true, nome: true, tamanhoBytes: true } },
@@ -130,6 +137,7 @@ export default async function AprovacoesPage({
         },
       },
     }),
+    avisosDeDecisao(),
   ]);
 
   return (
@@ -139,6 +147,7 @@ export default async function AprovacoesPage({
       documentos={documentos}
       decididasRecentes={decididasRecentes}
       tratamentosPonto={tratamentosPonto}
+      avisos={avisos}
     />
   );
 }

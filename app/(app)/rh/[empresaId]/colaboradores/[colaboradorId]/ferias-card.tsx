@@ -19,6 +19,7 @@ import {
   registrarDobraPaga,
 } from "@/lib/actions/rh-ferias";
 import { Badge } from "@/components/ui/badge";
+import { BotaoDecisao } from "@/components/padroes/botao-decisao";
 import {
   STATUS_PERIODO_BADGE,
   DIAS_FERIAS_POR_PERIODO,
@@ -32,8 +33,10 @@ import {
   dataLimitePagamento,
   erroDeInicioAntesDoDsr,
 } from "@/lib/ferias-clt";
+import { textoDaFaixa, type SituacaoDoPeriodo } from "@/lib/ferias-faixas";
+import { AcoesAnalise, type AnaliseAberta } from "./analise-ferias";
 import { STATUS_SOLICITACAO_BADGE } from "@/lib/constants-dp";
-import { dataDoFormulario, formatarData, hojeUTC, paraInputDate } from "@/lib/datas";
+import { dataDoFormulario, formatarData, formatarDataHoraBrasilia, hojeUTC, paraInputDate } from "@/lib/datas";
 import { Campo, CampoData, CampoTexto, CampoCheckbox, FormularioAction } from "./campos";
 import { BotaoExcluir } from "./dependentes-card";
 
@@ -59,11 +62,22 @@ export function FeriasCard({
   colaboradorId,
   solicitacoes,
   resumo,
+  podeAvisar,
+  situacoes,
+  analises,
+  conferido,
 }: {
   empresaId: string;
   colaboradorId: string;
   solicitacoes: Solicitacao[];
   resumo: ResumoFerias | null;
+  /** Aviso de decisão de férias ligado em Configuração → Lembretes. */
+  podeAvisar: boolean;
+  /** "Começar até", faixa e análise de cada período (lib/ferias-faixas.ts). */
+  situacoes: SituacaoDoPeriodo[];
+  analises: AnaliseAberta[];
+  /** Última conferência do histórico pelo RH ("Conciliar saldo atual"). */
+  conferido: { em: Date; por: string | null; saldo: number | null } | null;
 }) {
   const [novoAberto, setNovoAberto] = useState(false);
   const [gozadaAberto, setGozadaAberto] = useState(false);
@@ -137,19 +151,21 @@ export function FeriasCard({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {resumo.temVencido && (
+          {situacoes.some((x) => x.faixa === "EM_DOBRA") && (
             <Alert variant="destructive">
               <AlertDescription>
-                Há período com férias <strong>vencidas</strong>. Programe o gozo o quanto antes.
+                Há período <strong>em dobra</strong>: passou do &quot;Gozar até&quot; com saldo. Programe o
+                gozo o quanto antes.
               </AlertDescription>
             </Alert>
           )}
           <div className="rounded-md border">
-            <Table>
+            <Table compacta>
               <TableHeader>
                 <TableRow>
                   <TableHead>Período aquisitivo</TableHead>
                   <TableHead>Gozar até</TableHead>
+                  <TableHead>Começar até</TableHead>
                   <TableHead className="text-right">Direito</TableHead>
                   <TableHead className="text-right">Usados</TableHead>
                   <TableHead className="text-right">Pendentes</TableHead>
@@ -159,7 +175,11 @@ export function FeriasCard({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {resumo.periodos.map((p) => (
+                {resumo.periodos.map((p) => {
+                  const doPeriodo = (d: Date) => new Date(d).getTime() === new Date(p.inicio).getTime();
+                  const situacao = situacoes.find((x) => doPeriodo(x.periodo.inicio));
+                  const analise = analises.find((x) => doPeriodo(x.periodoAquisitivoInicio)) ?? null;
+                  return (
                   <TableRow key={p.inicio.toISOString()}>
                     <TableCell className="tabular-nums">
                       {formatarData(p.inicio)} — {formatarData(p.fim)}
@@ -180,6 +200,12 @@ export function FeriasCard({
                       ) : (
                         formatarData(p.limiteConcessivo)
                       )}
+                    </TableCell>
+                    <TableCell
+                      className="tabular-nums"
+                      title="Última data para começar e gozar todo o saldo sem passar do Gozar até"
+                    >
+                      {formatarData(situacao?.comecarAte)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       <span
@@ -209,9 +235,34 @@ export function FeriasCard({
                           Sem direito ({p.perdaDireito === "AFASTAMENTO_ART_133" ? "art. 133" : "art. 130"})
                         </Badge>
                       ) : (
-                        <StatusBadge status={p.status} map={STATUS_PERIODO_BADGE}>
-                          {p.status === "VENCENDO" && ` · ${p.diasAteLimite} d`}
-                        </StatusBadge>
+                        <StatusBadge status={p.status} map={STATUS_PERIODO_BADGE} />
+                      )}
+                      {/* A faixa diz o que fazer; em dobra já é a própria situação. */}
+                      {situacao?.faixa && (
+                        <span className="mt-1 block text-xs text-destructive">{situacao.faixa === "EM_DOBRA"
+                            ? `${situacao.aProgramar} dia(s) a pagar em dobro`
+                            : textoDaFaixa(situacao)}</span>
+                      )}
+                      {analise && (
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          <Badge variant="outline">
+                            {situacao?.emAnaliseAte
+                              ? `Em análise até ${formatarData(analise.revisarEm)}`
+                              : `Análise para revisar desde ${formatarData(analise.revisarEm)}`}
+                          </Badge>
+                          <span className="mt-1 block max-w-64 whitespace-normal">
+                            {analise.motivo}
+                            {analise.criadaPorNome && ` — ${analise.criadaPorNome}`}
+                          </span>
+                        </span>
+                      )}
+                      {((p.status !== "EM_CURSO" && p.saldo > 0) || analise) && (
+                        <AcoesAnalise
+                          empresaId={empresaId}
+                          colaboradorId={colaboradorId}
+                          periodo={p}
+                          analise={analise}
+                        />
                       )}
                     </TableCell>
                     <TableCell className="text-center">
@@ -230,13 +281,21 @@ export function FeriasCard({
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
           <p className="text-sm text-muted-foreground">
             Saldo total disponível: <strong className="text-foreground tabular-nums">{resumo.saldoDisponivel}</strong> dias.
           </p>
+          {conferido && (
+            <p className="text-sm text-muted-foreground">
+              Histórico conferido em {formatarDataHoraBrasilia(conferido.em)}
+              {conferido.por && ` por ${conferido.por}`}
+              {conferido.saldo !== null && `, com saldo de ${conferido.saldo} dia(s)`}.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -373,7 +432,7 @@ export function FeriasCard({
                         Este gozo começa depois do prazo do período escolhido (gozar até{" "}
                         <strong className="tabular-nums">{formatarData(avisoGozadaForaDoPrazo.limite)}</strong>)
                         — férias fora do prazo são pagas em dobro (CLT art. 137) e o colaborador vai
-                        para &quot;Risco de dobra&quot;.{" "}
+                        para &quot;Em dobra&quot;.{" "}
                         {avisoGozadaForaDoPrazo.sugerido ? (
                           <>
                             Pela data, o período certo é{" "}
@@ -563,43 +622,42 @@ export function FeriasCard({
                           <div className="flex justify-end gap-1">
                             {s.status === "PENDENTE" && (
                               <>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={async () => {
-                                    const r = await decidirFerias(empresaId, s.id, "APROVADA");
-                                    if (r.ok) toast.success("Férias aprovadas.");
-                                    else toast.error(r.error);
-                                  }}
+                                <BotaoDecisao
+                                  titulo="Aprovar férias"
+                                  podeAvisar={podeAvisar}
+                                  sucesso="Férias aprovadas."
+                                  onConfirmar={(motivo, naoAvisar) =>
+                                    decidirFerias(empresaId, s.id, "APROVADA", motivo, naoAvisar)
+                                  }
                                 >
                                   <Check className="size-4" />
                                   Aprovar
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={async () => {
-                                    const r = await decidirFerias(empresaId, s.id, "REPROVADA");
-                                    if (r.ok) toast.success("Férias reprovadas.");
-                                    else toast.error(r.error);
-                                  }}
+                                </BotaoDecisao>
+                                <BotaoDecisao
+                                  titulo="Reprovar férias"
+                                  motivo="obrigatorio"
+                                  podeAvisar={podeAvisar}
+                                  sucesso="Férias reprovadas."
+                                  onConfirmar={(motivo, naoAvisar) =>
+                                    decidirFerias(empresaId, s.id, "REPROVADA", motivo, naoAvisar)
+                                  }
                                 >
                                   <X className="size-4" />
-                                </Button>
+                                </BotaoDecisao>
                               </>
                             )}
                             {s.status === "APROVADA" && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={async () => {
-                                  const r = await decidirFerias(empresaId, s.id, "CANCELADA");
-                                  if (r.ok) toast.success("Férias canceladas.");
-                                  else toast.error(r.error);
-                                }}
+                              <BotaoDecisao
+                                titulo="Cancelar férias"
+                                motivo="opcional"
+                                podeAvisar={podeAvisar}
+                                sucesso="Férias canceladas."
+                                onConfirmar={(motivo, naoAvisar) =>
+                                  decidirFerias(empresaId, s.id, "CANCELADA", motivo, naoAvisar)
+                                }
                               >
                                 Cancelar
-                              </Button>
+                              </BotaoDecisao>
                             )}
                             {s.status === "APROVADA" && foraDoPrazo > 0 && (
                               <Button
@@ -608,7 +666,7 @@ export function FeriasCard({
                                 title={
                                   s.dobraPagaEm
                                     ? "Desfazer o registro de dobra paga"
-                                    : "Registrar que a dobra destas férias já foi paga — tira o colaborador do Risco de dobra"
+                                    : "Registrar que a dobra destas férias já foi paga — tira o colaborador de Em dobra"
                                 }
                                 onClick={async () => {
                                   const paga = !s.dobraPagaEm;

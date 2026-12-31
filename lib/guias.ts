@@ -126,7 +126,7 @@ export const GUIAS: Guia[] = [
         titulo: "Comece o dia por aqui",
         fala: "Esta é a primeira tela depois de escolher a empresa. Ela varre a base e mostra o que está faltando: ficha sem salário, documento vencido, férias em risco, aprovação parada.",
         cena: "cartoes",
-        rotulos: ["Férias vencidas|6", "Sem salário|12", "Documentos a vencer|4", "Aprovações|3"],
+        rotulos: ["Férias a programar|6", "Sem salário|12", "Documentos a vencer|4", "Aprovações|3"],
       },
       {
         titulo: "Cartão e lista são a mesma coisa",

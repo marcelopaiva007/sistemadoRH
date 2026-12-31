@@ -480,7 +480,7 @@ function PontosUnicosDeFalha({
                   <TableHead className="text-right">Diretos</TableHead>
                   <TableHead className="text-right">No grupo</TableHead>
                   {mostrarColunaFerias && (
-                    <TableHead className="text-right">Férias vencidas</TableHead>
+                    <TableHead className="text-right">Férias em dobra</TableHead>
                   )}
                   <TableHead>Severidade</TableHead>
                 </TableRow>
@@ -544,7 +544,7 @@ function PontosUnicosDeFalha({
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
             <span>
               Nenhum dos {busFactor.feriasVencidas.ocupantesUnicosDeLideranca} ocupantes únicos de
-              função de liderança está com férias vencidas — o risco de ponto único não se soma,
+              função de liderança está com férias em dobra — o risco de ponto único não se soma,
               hoje, ao passivo do art. 137.
             </span>
           </p>

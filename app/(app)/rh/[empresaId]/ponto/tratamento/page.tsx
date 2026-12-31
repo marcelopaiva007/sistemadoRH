@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { avisosDeDecisao } from "@/lib/configuracao-avisos";
 import { TratamentoView } from "../tratamento-view";
 
 /**
@@ -12,7 +13,7 @@ export default async function PontoTratamentoPage({
 }) {
   const { empresaId } = await params;
 
-  const [pendentes, historico, paraSelecao] = await Promise.all([
+  const [pendentes, historico, paraSelecao, avisos] = await Promise.all([
     // Duas consultas, não uma com `take`: os PENDENTES vêm inteiros, porque
     // desde 11/08/2026 é nesta lista que se aprova ou rejeita — com o corte de
     // 20 que existia aqui, um ajuste que passasse dessa posição ficaria sem
@@ -57,6 +58,7 @@ export default async function PontoTratamentoPage({
       orderBy: [{ ativo: "desc" }, { nome: "asc" }],
       select: { id: true, nome: true, ativo: true },
     }),
+    avisosDeDecisao(),
   ]);
 
   return (
@@ -65,6 +67,7 @@ export default async function PontoTratamentoPage({
       // Pendentes primeiro e sempre: são os que exigem ação.
       tratamentos={[...pendentes, ...historico]}
       colaboradores={paraSelecao}
+      podeAvisar={avisos.ponto}
     />
   );
 }

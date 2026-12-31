@@ -106,3 +106,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS "User_username_sem_grupo_key" ON "rh"."User"("
 -- De prisma/migrations/20261106220000_perfis_por_cliente/migration.sql:
 -- os MODELOS de perfil (sem cliente) seguem com nome único entre si.
 CREATE UNIQUE INDEX IF NOT EXISTS "Perfil_nome_modelo_key" ON "rh"."Perfil"("nome") WHERE "grupoId" IS NULL;
+
+-- De prisma/migrations/20261231100000_os_pacote_31_12/migration.sql:
+-- condutor tem ficha de colaborador OU nome próprio (motorista externo).
+DO $$
+BEGIN
+  ALTER TABLE "rh"."Condutor" ADD CONSTRAINT "Condutor_tem_nome_check"
+    CHECK ("colaboradorId" IS NOT NULL OR "nomeExterno" IS NOT NULL);
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
+
+-- De prisma/migrations/20261231100000_os_pacote_31_12/migration.sql:
+-- uma análise de férias ABERTA por período aquisitivo.
+CREATE UNIQUE INDEX IF NOT EXISTS "AnaliseFerias_aberta_key"
+  ON "rh"."AnaliseFerias"("colaboradorId", "periodoAquisitivoInicio")
+  WHERE "encerradaEm" IS NULL;

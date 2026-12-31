@@ -8,6 +8,7 @@ import { ehChaveLembrete, LEMBRETES_CONFIGURAVEIS, type ChaveLembrete } from "@/
 import { podeConfigurarSistema } from "@/lib/segredos";
 import { usuarioAlcancaEmpresa } from "@/lib/rh-auth-guard";
 import { CANAL_DOS_LEMBRETES } from "@/lib/canal-lembretes";
+import { CHAVES_CONFIG, TIPOS_AVISO_DECISAO } from "@/lib/configuracao-avisos";
 import type { ActionResult } from "@/lib/constants";
 
 /**
@@ -225,5 +226,74 @@ export async function definirEmailDoLembrete(
   });
 
   revalidatePath(`/rh/${empresaId}/lembretes`);
+  return { ok: true };
+}
+
+async function gravarConfiguracao(empresaId: string, chave: string, valor: string, quem: string, resumo: string) {
+  await prisma.configuracaoAviso.upsert({
+    where: { chave },
+    create: { chave, valor, atualizadoPor: quem },
+    update: { valor, atualizadoPor: quem },
+  });
+  await registrarAuditoria({ empresaId, acao: "ATUALIZAR", entidade: "ConfiguracaoAviso", entidadeId: chave, resumo });
+  revalidatePath(`/rh/${empresaId}/lembretes`);
+}
+
+/** Liga/desliga o aviso ao colaborador de um tipo de decisão (v1.233.0). */
+export async function definirAvisoDecisao(empresaId: string, tipo: string, ligado: boolean): Promise<ActionResult> {
+  const permissao = await exigirPapel(empresaId);
+  if (!permissao.ok) return permissao;
+  const t = TIPOS_AVISO_DECISAO.find((x) => x.tipo === tipo);
+  if (!t) return { ok: false, error: "Tipo de aviso desconhecido." };
+  await gravarConfiguracao(
+    empresaId,
+    CHAVES_CONFIG.decisao(t.tipo),
+    ligado ? "sim" : "nao",
+    permissao.user.nome ?? permissao.user.id,
+    `Aviso ao colaborador das decisões de ${t.label.toLowerCase()} ${ligado ? "LIGADO" : "DESLIGADO"}.`,
+  );
+  return { ok: true };
+}
+
+/** Dias das faixas de pendência de férias, contados até "Começar até". */
+export async function definirFaixasFerias(
+  empresaId: string,
+  faixas: { planejar: number; programar: number; urgente: number },
+): Promise<ActionResult> {
+  const permissao = await exigirPapel(empresaId);
+  if (!permissao.ok) return permissao;
+  const { planejar, programar, urgente } = faixas;
+  if (![planejar, programar, urgente].every((n) => Number.isInteger(n) && n >= 1 && n <= 300)) {
+    return { ok: false, error: "Use números inteiros de 1 a 300 dias." };
+  }
+  if (!(planejar > programar && programar > urgente)) {
+    return { ok: false, error: "Planejar precisa ser maior que Programar, e Programar maior que Urgente." };
+  }
+  await gravarConfiguracao(
+    empresaId,
+    CHAVES_CONFIG.faixas,
+    `${planejar}/${programar}/${urgente}`,
+    permissao.user.nome ?? permissao.user.id,
+    `Faixas de pendência de férias: planejar ${planejar}, programar ${programar}, urgente ${urgente} dias.`,
+  );
+  return { ok: true };
+}
+
+/** Liga/desliga um dos dois avisos de férias ao RH. */
+export async function definirAvisoFeriasRH(
+  empresaId: string,
+  qual: "fechamento" | "resumoMensal",
+  ligado: boolean,
+): Promise<ActionResult> {
+  const permissao = await exigirPapel(empresaId);
+  if (!permissao.ok) return permissao;
+  if (qual !== "fechamento" && qual !== "resumoMensal") return { ok: false, error: "Aviso desconhecido." };
+  await gravarConfiguracao(
+    empresaId,
+    CHAVES_CONFIG[qual],
+    ligado ? "sim" : "nao",
+    permissao.user.nome ?? permissao.user.id,
+    `${qual === "fechamento" ? "Aviso ao RH do período de férias que fechou" : "Resumo mensal de férias ao RH"} ${ligado ? "LIGADO" : "DESLIGADO"}.`,
+  );
   return { ok: true };
 }

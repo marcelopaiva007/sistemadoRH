@@ -68,6 +68,12 @@ jobs:
         run: npx tsx scripts/test-relatorio-indicadores.ts
       - name: Risco de férias em dobro (CLT art. 134 e 137)
         run: npx tsx scripts/test-ferias-risco-dobra.ts
+      - name: Férias — quadro de avisos, faixas e em análise
+        run: npx tsx scripts/test-ferias-faixas.ts
+      - name: Convite da avaliação cita o período do ciclo
+        run: npx tsx scripts/test-avaliacao-convite.ts
+      - name: Abono por período e horário
+        run: npx tsx scripts/test-abono-periodo.ts
       - name: Regras da CLT de férias (art. 130, 133, 134, 135 e 145)
         run: npx tsx scripts/test-ferias-clt.ts
       - name: Faltas da folha recortadas ao mês da competência
@@ -294,6 +300,10 @@ jobs:
       # do passo vermelho já diz o que quebrou.
       - name: Login só pelo usuário, esqueci senha/usuário (um usuário por grupo)
         run: npx tsx scripts/smoke-identificador-login.ts
+      - name: Contracheque — Telegram só depois do e-mail (v1.233.0)
+        run: npx tsx scripts/smoke-contracheque-fila-telegram.ts
+      - name: Pacote de 31/12 — avisos, abono, férias e motorista externo (v1.233.0)
+        run: npx tsx scripts/smoke-pacote-31-12.ts
       - name: Login pelo endereço do cliente (v1.198.0)
         run: npx tsx scripts/smoke-login-por-endereco.ts
       - name: Perfis por cliente, a partir dos modelos FASTMAI (v1.199.0)

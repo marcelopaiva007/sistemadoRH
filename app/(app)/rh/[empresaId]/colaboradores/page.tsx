@@ -108,6 +108,7 @@ export default async function ColaboradoresPage({
         // Lidos só para derivar os booleanos abaixo — não seguem para o cliente.
         salarioBase: true,
         dataAdmissao: true,
+        feriasConferidasEm: true,
         dataDesligamento: true,
         motivoDesligamento: true,
         // RG e endereço entram AQUI e param aqui: viram um único booleano
@@ -180,7 +181,7 @@ export default async function ColaboradoresPage({
       // Mesma regra de lib/dashboard.ts::lacunasDaBase e
       // lib/ferias-passivo.ts::semHistoricoDeFerias: 1+ ano de casa e nenhuma
       // solicitação de férias registrada.
-      semFerias: Boolean(dataAdmissao && dataAdmissao < umAnoAtras && _count.ferias === 0),
+      semFerias: Boolean(dataAdmissao && dataAdmissao < umAnoAtras && _count.ferias === 0 && !c.feriasConferidasEm),
       semDataDesligamento: !dataDesligamento,
       semMotivoDesligamento: !motivoDesligamento,
       // Ficha encerrada porque a pessoa foi para outro CNPJ do grupo — o chip

@@ -13,8 +13,10 @@ import { PONTOS_PARA_CURSO_PREVENTIVO } from "@/lib/processos/ctb";
 
 export type CondutorNaTela = {
   id: string | null;
-  colaboradorId: string;
+  colaboradorId: string | null;
   nome: string;
+  /** Preenchido quando não é colaborador (v1.233.0). */
+  externo: { cpf: string | null; telefone: string | null; empresa: string | null } | null;
   empresaNome: string;
   cnhCategoria: string | null;
   cnhNumero: string | null;
@@ -80,7 +82,9 @@ export function CondutoresView({
   }
 
   function salvar() {
-    if (!form?.colaboradorId) {
+    if (!form) return;
+    const externo = form.quem === "externo";
+    if (!externo && !form.colaboradorId) {
       setErro("Escolha o colaborador.");
       return;
     }
@@ -89,7 +93,16 @@ export function CondutoresView({
       const r = await salvarCondutor({
         id: form.id || null,
         empresaId,
-        colaboradorId: form.colaboradorId,
+        colaboradorId: externo ? null : form.colaboradorId,
+        externo: externo
+          ? {
+              nome: form.nome ?? "",
+              cpf: form.cpf ?? null,
+              telefone: form.telefone ?? null,
+              empresa: form.empresaExterna ?? null,
+              ativo: form.ativo !== "nao",
+            }
+          : null,
         cnhNumero: form.cnhNumero ?? null,
         cnhCategoria: form.cnhCategoria ?? null,
         cnhUf: form.cnhUf ?? null,
@@ -140,6 +153,44 @@ export function CondutoresView({
             <CardTitle className="text-base">{form.id ? "Editar condutor" : "Registrar condutor"}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {!form.id && (
+              <label className="text-xs text-muted-foreground">
+                Quem é
+                <select {...campo("quem")} className={CAMPO}>
+                  <option value="">Colaborador</option>
+                  <option value="externo">Externo (não é colaborador)</option>
+                </select>
+              </label>
+            )}
+            {form.quem === "externo" ? (
+              <>
+                <label className="text-xs text-muted-foreground">
+                  Nome (obrigatório)
+                  <input {...campo("nome")} className={CAMPO} />
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  CPF
+                  <input {...campo("cpf")} className={CAMPO} inputMode="numeric" />
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  Telefone
+                  <input {...campo("telefone")} className={CAMPO} inputMode="tel" />
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  Empresa em que trabalha
+                  <input {...campo("empresaExterna")} className={CAMPO} />
+                </label>
+                {form.id && (
+                  <label className="text-xs text-muted-foreground">
+                    Ainda dirige para o grupo?
+                    <select {...campo("ativo")} className={CAMPO}>
+                      <option value="">Sim</option>
+                      <option value="nao">Não — tirar das listas</option>
+                    </select>
+                  </label>
+                )}
+              </>
+            ) : (
             <label className="text-xs text-muted-foreground">
               Colaborador
               {form.id ? (
@@ -153,6 +204,7 @@ export function CondutoresView({
                 </select>
               )}
             </label>
+            )}
             <label className="text-xs text-muted-foreground">
               Categoria da CNH
               <input {...campo("cnhCategoria")} className={CAMPO} maxLength={3} placeholder="AB" />
@@ -218,8 +270,11 @@ export function CondutoresView({
                 const podeCurso = c.possuiEAR && c.pontosAcumulados >= PONTOS_PARA_CURSO_PREVENTIVO;
                 const perto = c.pontosAcumulados >= c.limitePontos * 0.7;
                 return (
-                  <TableRow key={c.colaboradorId}>
-                    <TableCell className="font-medium">{c.nome}</TableCell>
+                  <TableRow key={c.id}>
+                    <TableCell className="font-medium">
+                      {c.nome}
+                      {c.externo && <Badge variant="outline" className="ml-2">externo</Badge>}
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{c.empresaNome}</TableCell>
                     <TableCell className="text-muted-foreground">
                       {c.cnhCategoria ?? "—"}
@@ -257,8 +312,12 @@ export function CondutoresView({
                           // da CNH de quem só corrigia a categoria.
                           setForm({
                             id: c.id ?? "",
-                            colaboradorId: c.colaboradorId,
+                            quem: c.externo ? "externo" : "",
+                            colaboradorId: c.colaboradorId ?? "",
                             nome: c.nome,
+                            cpf: c.externo?.cpf ?? "",
+                            telefone: c.externo?.telefone ?? "",
+                            empresaExterna: c.externo?.empresa ?? "",
                             cnhNumero: c.cnhNumero ?? "",
                             cnhCategoria: c.cnhCategoria ?? "",
                             cnhUf: c.cnhUf ?? "",

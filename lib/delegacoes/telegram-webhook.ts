@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/prisma";
-import { answerCallbackQuery, removerBotoes, sendTelegramMessage } from "@/lib/telegram";
+import {
+  answerCallbackQuery,
+  enviarTelegramReservado as sendTelegramMessage,
+  removerBotoes,
+} from "@/lib/telegram";
 import { validarReporte, validarTransicao } from "@/lib/delegacoes/estados";
 import { diasAtePrazo, prazoEmTexto } from "@/lib/delegacoes/consultas";
 import { avisarDemandaEntregue, botoesDaCobranca, lerCallback } from "@/lib/delegacoes/telegram";

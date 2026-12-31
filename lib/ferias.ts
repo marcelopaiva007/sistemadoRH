@@ -325,9 +325,11 @@ export const retornoAoTrabalho = (dataFim: Date) => somarDiasUTC(dataFim, 1);
 
 export const STATUS_PERIODO_LABEL: Record<StatusPeriodo, string> = {
   EM_CURSO: "Em curso",
-  DISPONIVEL: "Disponível",
-  VENCENDO: "Vencendo",
-  VENCIDO: "Vencido",
+  // v1.233.0: "vencida" é o período completo ainda dentro do prazo; o que passou
+  // do "Gozar até" é "em dobra". A chave interna continua a mesma.
+  DISPONIVEL: "Vencida",
+  VENCENDO: "Vencida",
+  VENCIDO: "Em dobra",
   CONCLUIDO: "Concluído",
 };
 
@@ -338,7 +340,7 @@ export const STATUS_PERIODO_LABEL: Record<StatusPeriodo, string> = {
  */
 export const STATUS_PERIODO_BADGE: StatusBadgeMap<StatusPeriodo> = {
   EM_CURSO: { label: STATUS_PERIODO_LABEL.EM_CURSO, variant: "outline" },
-  DISPONIVEL: { label: STATUS_PERIODO_LABEL.DISPONIVEL, variant: "default" },
+  DISPONIVEL: { label: STATUS_PERIODO_LABEL.DISPONIVEL, variant: "secondary" },
   VENCENDO: { label: STATUS_PERIODO_LABEL.VENCENDO, variant: "secondary" },
   VENCIDO: { label: STATUS_PERIODO_LABEL.VENCIDO, variant: "destructive" },
   CONCLUIDO: { label: STATUS_PERIODO_LABEL.CONCLUIDO, variant: "outline" },

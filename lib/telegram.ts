@@ -47,10 +47,59 @@ export async function chatVoltouAFuncionar(chatId: string): Promise<void> {
   await anotarSituacaoDoChat(chatId, null);
 }
 
+/**
+ * O que fica no histórico da ficha. Link de acesso (portal, vínculo, assinatura)
+ * vale como senha: quem abrisse a ficha entraria no lugar da pessoa. Sequência
+ * de 6 dígitos é código de uso único.
+ */
+export function textoParaHistorico(texto: string): string {
+  return texto
+    .replace(/https?:\/\/\S+/gi, "[link]")
+    .replace(/(?<!\d)\d{6}(?!\d)/g, "••••••")
+    .slice(0, 4000);
+}
+
+/** Guarda na ficha do dono do chat. Engole erro: histórico não derruba envio. */
+async function guardarNoHistorico(chatId: string, texto: string, erro: string | null): Promise<void> {
+  try {
+    // Chat ligado a mais de uma ficha (transferência de CNPJ): a ativa é a dona.
+    const dono = await prisma.colaborador.findFirst({
+      where: { telegramChatId: chatId },
+      orderBy: { ativo: "desc" },
+      select: { id: true, empresaId: true },
+    });
+    if (!dono) return;
+    await prisma.mensagemTelegram.create({
+      data: {
+        empresaId: dono.empresaId,
+        colaboradorId: dono.id,
+        texto: textoParaHistorico(texto),
+        entregue: erro === null,
+        erro: erro?.slice(0, 200) ?? null,
+      },
+    });
+  } catch (e) {
+    console.error("telegram: falha ao guardar o histórico", e);
+  }
+}
+
+/** Demandas da direção têm visibilidade própria: a ficha registra só que houve. */
+const RESERVADA = "Mensagem sobre uma demanda (conteúdo visível só na tela de Demandas).";
+
+export async function enviarTelegramReservado(
+  chatId: string,
+  text: string,
+  replyMarkup?: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  return sendTelegramMessage(chatId, text, replyMarkup, RESERVADA);
+}
+
 export async function sendTelegramMessage(
   chatId: string,
   text: string,
-  replyMarkup?: unknown
+  replyMarkup?: unknown,
+  /** O que guardar no histórico da ficha no lugar do texto. */
+  noHistorico: string = text,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const token = await segredo(CHAVE_TELEGRAM);
   if (!token) {
@@ -79,9 +128,11 @@ export async function sendTelegramMessage(
     if (!response.ok || !body.ok) {
       const descricao = body.description ?? `HTTP ${response.status}`;
       if (erroDeChatInvalido(descricao)) await anotarSituacaoDoChat(chatId, descricao);
+      await guardarNoHistorico(chatId, noHistorico, descricao);
       return { ok: false, error: descricao };
     }
     await anotarSituacaoDoChat(chatId, null);
+    await guardarNoHistorico(chatId, noHistorico, null);
     return { ok: true };
   } catch {
     return { ok: false, error: "Falha de rede ao enviar mensagem pelo Telegram." };

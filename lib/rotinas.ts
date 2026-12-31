@@ -37,7 +37,7 @@ const A_CADA_15_MIN = "A cada 15 min, das 07h às 19h45 (trabalha só no horári
 export const ROTINAS = {
   "alertas-rh": {
     rotulo: "Alertas de RH e relatório mensal",
-    oQueFaz: "Detecta desligamentos concentrados, planos vencidos e taxa de resposta baixa; no início do mês manda o e-mail gerencial.",
+    oQueFaz: "Detecta desligamentos concentrados, planos vencidos e taxa de resposta baixa; no início do mês manda o e-mail gerencial. Também avisa o RH do período de férias que fechou, das análises a revisar e, no 1º dia útil, do resumo do mês.",
     quando: A_CADA_15_MIN,
     esperaNoMaximoHoras: 12,
   },

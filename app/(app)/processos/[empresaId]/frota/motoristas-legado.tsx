@@ -46,7 +46,7 @@ export function MotoristasLegadoPainel({
   colaboradores,
 }: {
   empresaId: string;
-  veiculos: { id: string; placa: string; marca: string | null; modelo: string | null; motoristaInformado: string | null; motoristaColaboradorId: string | null }[];
+  veiculos: { id: string; placa: string; marca: string | null; modelo: string | null; motoristaInformado: string | null; motoristaColaboradorId: string | null; motoristaExternoId: string | null }[];
   colaboradores: { id: string; nome: string }[];
 }) {
   const router = useRouter();
@@ -54,7 +54,7 @@ export function MotoristasLegadoPainel({
   const [pendente, iniciar] = useTransition();
 
   const legados = useMemo(
-    () => veiculos.filter((v) => (v.motoristaInformado ?? "").trim() && !v.motoristaColaboradorId),
+    () => veiculos.filter((v) => (v.motoristaInformado ?? "").trim() && !v.motoristaColaboradorId && !v.motoristaExternoId),
     [veiculos],
   );
   const sugestoes = useMemo(

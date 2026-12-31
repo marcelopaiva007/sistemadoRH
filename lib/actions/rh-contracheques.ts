@@ -7,7 +7,13 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { empresasVisiveis, podeOperarEmpresaRH, requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { registrarAuditoria } from "@/lib/audit";
-import { avisarColaborador, enviarContracheques, paraAvisoDeContracheque } from "@/lib/contracheques/envio";
+import {
+  AVISO_SEM_EMAIL,
+  avisarColaborador,
+  emailJaSaiu,
+  enviarContracheques,
+  paraAvisoDeContracheque,
+} from "@/lib/contracheques/envio";
 import {
   camposResetAposInvalidacao,
   montarSnapshotInvalidacao,
@@ -18,6 +24,7 @@ import { competenciaDoTexto, rotuloDoContracheque, tipoFolhaDaChave } from "@/li
 import { gerarTokenAssinatura } from "@/lib/contracheques/token-auth";
 import { montarMensagemLembreteTelegram } from "@/lib/contracheques/lembretes";
 import { sendTelegramMessage } from "@/lib/telegram";
+import { orcamentoRestanteHoje } from "@/lib/email";
 
 /** Teto por clique: cada aviso é uma chamada ao Telegram ou ao SMTP. */
 const MAXIMO_POR_ENVIO = 400;
@@ -25,6 +32,47 @@ const MAXIMO_POR_ENVIO = 400;
 export type ResultadoEnvio =
   | { ok: true; avisados: number; semCanal: number; jaConfirmados: number; falhas: number; naFila: number; jaEnviados: number }
   | { ok: false; error: string };
+
+export type PreviaEnvio = {
+  /** Vão sair agora, dentro do saldo de e-mails do dia. */
+  saemHoje: number;
+  /** Passam do saldo: entram na fila e saem sozinhos, e-mail e Telegram juntos. */
+  vaoParaFila: number;
+  /** Não saem: falta o e-mail na ficha. */
+  semEmail: string[];
+  saldo: number;
+};
+
+/** Quantos cabem no teto de hoje — o que o RH confirma antes de enviar. */
+export async function previaEnvioContrachequesAction(
+  empresaId: string,
+  documentoIds: string[],
+): Promise<{ ok: true; previa: PreviaEnvio } | { ok: false; error: string }> {
+  const user = await requireEmpresaAccess(empresaId);
+  const visiveis = await empresasVisiveis(user);
+  const [docs, saldo] = await Promise.all([
+    prisma.documentoColaborador.findMany({
+      where: {
+        id: { in: [...new Set(documentoIds)].slice(0, MAXIMO_POR_ENVIO) },
+        tipo: "CONTRACHEQUE",
+        empresaId: { in: visiveis },
+      },
+      select: { colaborador: { select: { nome: true, email: true } } },
+    }),
+    orcamentoRestanteHoje(),
+  ]);
+  const comEmail = docs.filter((d) => d.colaborador.email).length;
+  const saemHoje = Math.min(comEmail, saldo);
+  return {
+    ok: true,
+    previa: {
+      saemHoje,
+      vaoParaFila: comEmail - saemHoje,
+      semEmail: docs.filter((d) => !d.colaborador.email).map((d) => d.colaborador.nome).sort(),
+      saldo,
+    },
+  };
+}
 
 /**
  * Manda o aviso dos contracheques escolhidos.
@@ -75,7 +123,7 @@ export async function enviarContrachequesAction(
       acao: "ENVIAR_CONVITE",
       entidade: "ReciboContracheque",
       entidadeId: null,
-      resumo: `Aviso de contracheque de ${rotuloDoContracheque(competencia, "MENSAL")}: ${conta.avisados} avisado(s), ${conta.semCanal} sem Telegram nem e-mail${r.naFila ? `, ${r.naFila} e-mail(s) na fila do teto diário` : ""}.`,
+      resumo: `Aviso de contracheque de ${rotuloDoContracheque(competencia, "MENSAL")}: ${conta.avisados} avisado(s), ${conta.semCanal} sem e-mail ou com e-mail recusado${r.naFila ? `, ${r.naFila} e-mail(s) na fila do teto diário` : ""}.`,
       detalhes: { competencia: competenciaTexto, documentos: docs.filter((d) => d.empresaId === e).map((d) => d.id) },
     });
   }
@@ -157,6 +205,7 @@ export async function reenviarEmailContrachequeAction(
     });
   }
   if (recibo.confirmadoEm) return { ok: false, error: "Este contracheque já foi confirmado." };
+  if (!doc.colaborador.email) return { ok: false, error: `${AVISO_SEM_EMAIL}.` };
 
   const novoToken = gerarTokenAssinatura();
   const aviso = await avisarColaborador(
@@ -193,6 +242,8 @@ export async function reenviarEmailContrachequeAction(
   });
 
   revalidatePath(`/rh/${empresaId}/contracheques`);
+  // Recusado pelo provedor: dizer "enviado" faria o RH parar de olhar a linha.
+  if (!aviso.canal && !aviso.emailNaFila) return { ok: false, error: aviso.erro ?? "O e-mail não saiu." };
   return { ok: true, naFila: aviso.emailNaFila };
 }
 
@@ -204,7 +255,7 @@ export async function cobrarPendentesTelegramAction(
   competenciaTexto: string,
   documentoIds?: string[]
 ): Promise<
-  | { ok: true; cobrados: number; falhas: number; semTelegram: number }
+  | { ok: true; cobrados: number; falhas: number; semTelegram: number; semEmailAinda: number }
   | { ok: false; error: string }
 > {
   const user = await requireEmpresaAccess(empresaId);
@@ -228,6 +279,8 @@ export async function cobrarPendentesTelegramAction(
           id: true,
           competencia: true,
           tipoFolha: true,
+          canal: true,
+          emailNaFilaDesde: true,
           colaborador: {
             select: {
               nome: true,
@@ -243,10 +296,16 @@ export async function cobrarPendentesTelegramAction(
   let cobrados = 0;
   let falhas = 0;
   let semTelegram = 0;
+  let semEmailAinda = 0;
 
   for (const d of docs) {
     const r = d.recibo;
     if (!r) continue;
+    // O lembrete manda abrir o e-mail — que precisa ter saído.
+    if (!emailJaSaiu(r)) {
+      semEmailAinda++;
+      continue;
+    }
     if (!r.colaborador.telegramChatId) {
       semTelegram++;
       continue;
@@ -273,7 +332,7 @@ export async function cobrarPendentesTelegramAction(
   }
 
   revalidatePath(`/rh/${empresaId}/contracheques`);
-  return { ok: true, cobrados, falhas, semTelegram };
+  return { ok: true, cobrados, falhas, semTelegram, semEmailAinda };
 }
 
 /**
@@ -426,7 +485,7 @@ export async function invalidarAssinaturaContrachequeAction(
   if (entrada.reenviarAgora) {
     // Desligado: só e-mail (26/11/2026) — ver paraAvisoDeContracheque.
     const canais = paraAvisoDeContracheque(doc.colaborador);
-    if (canais.email || canais.telegramChatId) {
+    if (canais.email) {
       try {
         const marcaNome = doc.colaborador.empresa.marca?.nome || "RH";
         const aviso = await avisarColaborador(
@@ -476,7 +535,7 @@ export async function invalidarAssinaturaContrachequeAction(
         erroReenvio = err instanceof Error ? err.message : "Erro no envio de notificação.";
       }
     } else {
-      erroReenvio = "Colaborador sem e-mail nem Telegram cadastrado para reenvio.";
+      erroReenvio = `${AVISO_SEM_EMAIL}.`;
     }
   }
 

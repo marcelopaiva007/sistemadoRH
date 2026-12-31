@@ -1,3 +1,4 @@
+import { nomeDoCondutor, SELECT_NOME_CONDUTOR, WHERE_CONDUTOR_ATIVO } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { diferencaEmDiasUTC, hojeUTC, formatarData, somarDiasUTC } from "@/lib/datas";
@@ -305,7 +306,7 @@ async function documentosDoCondutor(empresaIds: string[]): Promise<Candidata[]> 
     where: {
       empresaId: { in: empresaIds },
       statusHabilitacao: { not: "AFASTADO" },
-      colaborador: { ativo: true },
+      ...WHERE_CONDUTOR_ATIVO,
     },
     select: {
       id: true,
@@ -313,7 +314,7 @@ async function documentosDoCondutor(empresaIds: string[]): Promise<Candidata[]> 
       cnhValidade: true,
       toxicologicoValidade: true,
       possuiEAR: true,
-      colaborador: { select: { nome: true } },
+      ...SELECT_NOME_CONDUTOR,
     },
   });
 
@@ -326,7 +327,7 @@ async function documentosDoCondutor(empresaIds: string[]): Promise<Candidata[]> 
         origemTipo: "Condutor",
         origemId: c.id,
         empresaId: c.empresaId,
-        titulo: `CNH de ${c.colaborador.nome}`,
+        titulo: `CNH de ${nomeDoCondutor(c)}`,
         descricao: "Condutor com CNH vencida não pode dirigir a serviço da empresa.",
         venceEm: c.cnhValidade,
       });
@@ -339,7 +340,7 @@ async function documentosDoCondutor(empresaIds: string[]): Promise<Candidata[]> 
         origemTipo: "Condutor",
         origemId: c.id,
         empresaId: c.empresaId,
-        titulo: `Exame toxicológico de ${c.colaborador.nome}`,
+        titulo: `Exame toxicológico de ${nomeDoCondutor(c)}`,
         venceEm: c.toxicologicoValidade,
       });
     }

@@ -1,6 +1,8 @@
 import { empresasVisiveis, requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { prisma } from "@/lib/prisma";
 import { hojeUTC } from "@/lib/datas";
+import { faixasDeFerias } from "@/lib/configuracao-avisos";
+import { quadroDeFerias } from "@/lib/ferias-carteira";
 import { carregarBaseDaArea } from "@/lib/desligamentos/base";
 import { placarDaMeta } from "@/lib/desligamentos/painel";
 import { serieMensal } from "@/lib/desligamentos/analises";
@@ -41,7 +43,7 @@ export default async function DashboardGeralPage({
   const fimMesAnterior = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 0));
 
   const inicioDaSerie = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 11, 1));
-  const [base, planosAtrasados, custo, trocasDeSetor] = await Promise.all([
+  const [base, planosAtrasados, custo, trocasDeSetor, quadroFerias] = await Promise.all([
     carregarBaseDaArea(empresaId, escopo),
     prisma.planoAcao.count({
       where: { empresaId: { in: escopo }, status: { in: ["ABERTO", "EM_ANDAMENTO"] }, prazo: { lt: hoje } },
@@ -58,6 +60,7 @@ export default async function DashboardGeralPage({
       },
       select: { colaboradorId: true, dataEfetiva: true, setorAnteriorNome: true },
     }),
+    faixasDeFerias().then((faixas) => quadroDeFerias(prisma, escopo, faixas, hoje)),
   ]);
 
   const fichas = base.fichas;
@@ -92,7 +95,14 @@ export default async function DashboardGeralPage({
     custo,
   };
 
-  return <DashboardGeralView empresaId={empresaId} dados={dados} />;
+  return (
+    <DashboardGeralView
+      empresaId={empresaId}
+      dados={dados}
+      // Só o que o cartão mostra desce: quem já é "ciente" fica no servidor.
+      quadroFerias={quadroFerias.filter((l) => l.noDashboard)}
+    />
+  );
 }
 
 async function carregarCusto(escopo: string[], hoje: Date): Promise<DadosDoDashboard["custo"]> {

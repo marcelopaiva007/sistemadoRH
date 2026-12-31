@@ -121,6 +121,9 @@ export async function moverHistoricoDoColaborador(
     () => tx.meta.updateMany({ where: doColab, data: novo }),
     () => tx.planoDesenvolvimento.updateMany({ where: doColab, data: novo }),
     () => tx.condutor.updateMany({ where: doColab, data: novo }),
+    () => tx.mensagemTelegram.updateMany({ where: doColab, data: novo }),
+    () => tx.analiseFerias.updateMany({ where: doColab, data: novo }),
+    () => tx.cienciaFerias.updateMany({ where: doColab, data: novo }),
   ]);
 
   return { registros, anexos };

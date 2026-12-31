@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { nomeDoCondutor, SELECT_NOME_CONDUTOR } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import { requireFrotaEmpresa } from "@/lib/processos-auth-guard";
 import { escopoDeEmpresas } from "@/lib/rh-auth-guard";
@@ -64,7 +65,7 @@ export default async function AnaliseFrotaPage({
         quantidade: true,
         valorTotal: true,
         hodometro: true,
-        condutor: { select: { colaborador: { select: { nome: true } } } },
+        condutor: { select: SELECT_NOME_CONDUTOR },
       },
     }),
     prisma.manutencaoVeiculo.groupBy({
@@ -172,7 +173,7 @@ export default async function AnaliseFrotaPage({
   const ultimoHodometro = new Map<string, number>();
   for (const c of consumos) {
     if (c.condutorId && c.condutor) {
-      const l = linhaDe(c.condutorId, c.condutor.colaborador.nome);
+      const l = linhaDe(c.condutorId, nomeDoCondutor(c.condutor));
       l.registros++;
       const anterior = ultimoHodometro.get(c.veiculoId);
       if (c.hodometro && anterior !== undefined && c.hodometro > anterior && c.quantidade > 0) {
@@ -184,9 +185,9 @@ export default async function AnaliseFrotaPage({
   }
   const condutoresComMulta = await prisma.condutor.findMany({
     where: { id: { in: [...new Set(infracoes.map((i) => i.condutorIndicadoId).filter(Boolean))] as string[] } },
-    select: { id: true, colaborador: { select: { nome: true } } },
+    select: { id: true, ...SELECT_NOME_CONDUTOR },
   });
-  const nomeCondutor = new Map(condutoresComMulta.map((c) => [c.id, c.colaborador.nome]));
+  const nomeCondutor = new Map(condutoresComMulta.map((c) => [c.id, nomeDoCondutor(c)]));
   for (const i of infracoes) {
     if (!i.condutorIndicadoId) continue;
     const l = linhaDe(i.condutorIndicadoId, nomeCondutor.get(i.condutorIndicadoId) ?? "—");

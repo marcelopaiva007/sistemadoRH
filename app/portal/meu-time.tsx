@@ -201,7 +201,7 @@ function BadgeFerias({ ferias }: { ferias: FeriasDaLinha }) {
               : "Passou do limite legal de concessão"
           }
         >
-          férias vencidas{ferias.semHistorico ? "?" : ""}
+          férias em dobra{ferias.semHistorico ? "?" : ""}
         </Badge>
       );
   }

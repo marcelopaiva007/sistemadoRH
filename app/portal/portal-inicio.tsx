@@ -26,6 +26,7 @@ import { formatarTamanho } from "@/lib/anexos";
 import { mascararCpf } from "@/lib/cpf";
 import { STATUS_SOLICITACAO_BADGE, tipoAusenciaLabel, tipoContratoLabel, tipoDocumentoLabel } from "@/lib/constants-dp";
 import { formatarData, tempoDeCasa } from "@/lib/datas";
+import { rotuloDuracao } from "@/lib/abono-periodo";
 
 type Colaborador = {
   nome: string;
@@ -80,6 +81,9 @@ type Ausencia = {
   dataInicio: Date;
   dataFim: Date;
   dias: number;
+  periodo: string | null;
+  horaInicio: string | null;
+  horaFim: string | null;
   status: string;
 };
 
@@ -369,7 +373,7 @@ export function PortalInicio({
                     <div className="text-sm">
                       {tipoAusenciaLabel(a.tipo)}
                       <span className="ml-2 text-xs text-muted-foreground tabular-nums">
-                        {formatarData(a.dataInicio)} — {formatarData(a.dataFim)} · {a.dias} dia(s)
+                        {formatarData(a.dataInicio)} — {formatarData(a.dataFim)} · {rotuloDuracao(a, a.dias)}
                       </span>
                     </div>
                     <StatusBadge status={a.status} map={STATUS_SOLICITACAO_BADGE} />

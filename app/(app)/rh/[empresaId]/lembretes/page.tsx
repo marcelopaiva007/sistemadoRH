@@ -8,6 +8,7 @@ import {
 } from "@/lib/cron-horario";
 import { podeConfigurarSistema } from "@/lib/segredos";
 import { CANAL_DOS_LEMBRETES, emailLiberadoPorLembrete } from "@/lib/canal-lembretes";
+import { avisosDeDecisao, avisosFeriasRH, faixasDeFerias, TIPOS_AVISO_DECISAO } from "@/lib/configuracao-avisos";
 import { LembretesView } from "./lembretes-view";
 
 // Horário dos crons de comunicação (alertas-rh, enviar-convites,
@@ -29,9 +30,12 @@ export default async function LembretesPage({
   const { empresaId } = await params;
   const user = await requireEmpresaAccess(empresaId);
 
-  const [linhas, emailPorChave] = await Promise.all([
+  const [linhas, emailPorChave, decisoes, faixas, avisosFerias] = await Promise.all([
     prisma.configuracaoLembrete.findMany({ orderBy: { horario: "asc" } }),
     emailLiberadoPorLembrete(),
+    avisosDeDecisao(),
+    faixasDeFerias(),
+    avisosFeriasRH(),
   ]);
 
   const lembretes = (Object.keys(LEMBRETES_CONFIGURAVEIS) as ChaveLembrete[]).map((chave) => ({
@@ -54,6 +58,14 @@ export default async function LembretesPage({
     <LembretesView
       empresaId={empresaId}
       lembretes={lembretes}
+      decisoes={TIPOS_AVISO_DECISAO.map((t) => ({
+        tipo: t.tipo,
+        label: t.label,
+        descricao: t.descricao,
+        ligado: decisoes[t.tipo],
+      }))}
+      faixas={faixas}
+      avisosFerias={avisosFerias}
       podeConfigurar={await podeConfigurarSistema(user)}
     />
   );

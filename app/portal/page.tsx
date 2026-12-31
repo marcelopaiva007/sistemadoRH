@@ -112,7 +112,7 @@ export default async function PortalPage() {
       where: { colaboradorId: colaborador.id },
       orderBy: { dataInicio: "desc" },
       take: 10,
-      select: { id: true, tipo: true, dataInicio: true, dataFim: true, dias: true, status: true },
+      select: { id: true, tipo: true, dataInicio: true, dataFim: true, dias: true, periodo: true, horaInicio: true, horaFim: true, status: true },
     }),
     prisma.mensagemPortal.findMany({
       where: { colaboradorId: colaborador.id },

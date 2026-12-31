@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { nomeDoCondutor, porNome, rotuloDoCondutor, SELECT_NOME_CONDUTOR, WHERE_CONDUTOR_ATIVO } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import { requireFrotaEmpresa } from "@/lib/processos-auth-guard";
 import { escopoDeEmpresas } from "@/lib/rh-auth-guard";
@@ -29,7 +30,7 @@ const SELECT_MULTA = {
   prazoIndicacaoCondutor: true,
   empresaId: true,
   veiculo: { select: { placa: true, modelo: true } },
-  condutorIndicado: { select: { colaborador: { select: { nome: true } } } },
+  condutorIndicado: { select: SELECT_NOME_CONDUTOR },
 } satisfies Prisma.InfracaoSelect;
 
 // Multas — a tela de maior retorno do módulo.
@@ -106,9 +107,8 @@ export default async function MultasPage({
       select: { id: true, placa: true, modelo: true },
     }),
     prisma.condutor.findMany({
-      where: { empresaId: { in: escopo }, colaborador: { ativo: true } },
-      orderBy: { colaborador: { nome: "asc" } },
-      select: { id: true, colaborador: { select: { nome: true } } },
+      where: { empresaId: { in: escopo }, ...WHERE_CONDUTOR_ATIVO },
+      select: { id: true, ...SELECT_NOME_CONDUTOR },
     }),
     prisma.empresa.findMany({ where: { id: { in: escopo } }, select: { id: true, nome: true } }),
   ]);
@@ -132,7 +132,7 @@ export default async function MultasPage({
     statusProcessual: m.statusProcessual,
     prazoIndicacaoTexto: formatarData(m.prazoIndicacaoCondutor),
     diasParaIndicar: m.prazoIndicacaoCondutor ? diferencaEmDiasUTC(m.prazoIndicacaoCondutor, hoje) : null,
-    condutorIndicadoNome: m.condutorIndicado?.colaborador.nome ?? null,
+    condutorIndicadoNome: m.condutorIndicado ? nomeDoCondutor(m.condutorIndicado) : null,
     empresaNome: nomeDaEmpresa.get(m.empresaId) ?? "—",
   }));
 
@@ -173,7 +173,7 @@ export default async function MultasPage({
         empresaId={empresaId}
         multas={naTela}
         veiculos={veiculos}
-        condutores={condutores.map((c) => ({ id: c.id, nome: c.colaborador.nome }))}
+        condutores={condutores.sort(porNome).map((c) => ({ id: c.id, nome: rotuloDoCondutor(c) }))}
         foco={foco ?? null}
       />
 

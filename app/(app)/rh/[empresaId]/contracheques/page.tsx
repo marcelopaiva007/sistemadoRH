@@ -9,6 +9,7 @@ import {
   tipoFolhaDaChave,
 } from "@/lib/contracheques/situacao";
 import { contarFilaEmailContracheque } from "@/lib/contracheques/fila-email";
+import { emailJaSaiu } from "@/lib/contracheques/envio";
 import { usoDeEmailHoje } from "@/lib/email";
 import { ContrachequesView, type LinhaContracheque } from "./contracheques-view";
 
@@ -161,6 +162,7 @@ export default async function ContrachequesPage({
       telegramBloqueado: d.colaborador.ativo && !!d.colaborador.telegramChatId && !!d.colaborador.telegramInvalidoEm,
       telegramMotivo: d.colaborador.telegramInvalidoMotivo ?? null,
       emailNaFila: !!d.recibo?.emailNaFilaDesde,
+      emailSaiu: !!d.recibo && emailJaSaiu(d.recibo),
       temEmail: !!d.colaborador.email,
       email: d.colaborador.email,
       folha: rotuloDoContracheque(escolhida!, tipoFolha),

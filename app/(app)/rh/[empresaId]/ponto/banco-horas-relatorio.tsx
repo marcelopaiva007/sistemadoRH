@@ -18,8 +18,9 @@ import { TrendingUp } from "lucide-react";
 //  2. Dias que não contam. Feriados (rh.Feriado existe, sem município/UF por
 //     empresa ligado ao ponto), férias, atestados e folgas de escala teriam
 //     que virar dia sem débito.
-//  3. Abono. Aprovar ABONO_ATESTADO/ABONO_FOLGA/CORRECAO no Tratamento só
-//     muda o status — não abona nem corrige nada na jornada.
+//  3. Abono. Desde a v1.233.0 as horas abonadas aparecem em Horas Trabalhadas
+//     (lib/ponto-abonos.ts), mas sem jornada prevista não há débito a abater.
+//     CORRECAO aprovada no Tratamento continua só mudando o status.
 //  4. Compensação e acordo. Não há registro de folga compensada, de acordo de
 //     banco de horas (CLT art. 59 §§ 2º, 5º e 6º) nem do prazo de compensação;
 //     sem acordo, o excedente é hora extra a pagar, não crédito no banco.
@@ -44,7 +45,7 @@ export function BancoHorasRelatorio({ mesReferencia }: { mesReferencia: string }
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>ligar cada colaborador à sua jornada contratual (horário de cada dia da semana);</li>
             <li>feriados da cidade de cada empresa, férias, atestados e folgas de escala contando como dia sem débito;</li>
-            <li>abono e correção aprovados no Tratamento de ponto mudando a jornada do dia (hoje só mudam o status);</li>
+            <li>correção aprovada no Tratamento de ponto mudando a jornada do dia (hoje só muda o status);</li>
             <li>registro do acordo de banco de horas, das folgas compensadas e do prazo de compensação.</li>
           </ul>
         </div>

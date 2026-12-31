@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { ehExterno, nomeDoCondutor, porNome, rotuloDoCondutor, SELECT_NOME_CONDUTOR, WHERE_CONDUTOR_ATIVO } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import { requireFrotaEmpresa } from "@/lib/processos-auth-guard";
 import { escopoDeEmpresas } from "@/lib/rh-auth-guard";
@@ -50,6 +51,8 @@ export default async function VeiculosPage({
         motoristaInformado: true,
         motoristaColaboradorId: true,
         motoristaColaborador: { select: { nome: true } },
+        motoristaExterno: { select: { id: true, ...SELECT_NOME_CONDUTOR } },
+        observacoes: true,
         ufEmplacamento: true,
         propriedade: true,
         proprietarioTipo: true,
@@ -78,7 +81,7 @@ export default async function VeiculosPage({
         alocacoes: {
           where: { dataFim: null },
           take: 1,
-          select: { condutor: { select: { colaborador: { select: { nome: true } } } } },
+          select: { condutor: { select: SELECT_NOME_CONDUTOR } },
         },
         // A lista INTEIRA (era só os com vencimento, e sem id): desde
         // 27/08/2026 a tela mostra os documentos do veículo com o anexo, para
@@ -115,9 +118,8 @@ export default async function VeiculosPage({
       },
     }),
     prisma.condutor.findMany({
-      where: { empresaId: { in: escopo }, colaborador: { ativo: true } },
-      orderBy: { colaborador: { nome: "asc" } },
-      select: { id: true, colaborador: { select: { nome: true } } },
+      where: { empresaId: { in: escopo }, ...WHERE_CONDUTOR_ATIVO },
+      select: { id: true, ...SELECT_NOME_CONDUTOR },
     }),
     prisma.empresa.findMany({
       where: { id: { in: escopo } },
@@ -135,6 +137,8 @@ export default async function VeiculosPage({
     empresasDoMesmoGrupo(empresaId),
   ]);
   if (!empresa) notFound();
+
+  condutores.sort(porNome);
 
   const nomeDaEmpresa = new Map(empresas.map((e) => [e.id, e.nome]));
   const hoje = hojeUTC();
@@ -174,7 +178,14 @@ export default async function VeiculosPage({
       motoristaInformado: v.motoristaInformado,
       tipo: v.tipo,
       motoristaColaboradorId: v.motoristaColaboradorId,
-      motoristaNome: v.motoristaColaborador?.nome ?? null,
+      motoristaNome:
+        v.motoristaColaborador?.nome ?? (v.motoristaExterno ? nomeDoCondutor(v.motoristaExterno) : null),
+      motoristaExternoId: v.motoristaExterno?.id ?? null,
+      observacoes: v.observacoes,
+      // Quem aparece em "com quem está" é a entrega aberta; sem ela, o motorista.
+      comExterno: v.alocacoes[0]
+        ? ehExterno(v.alocacoes[0].condutor)
+        : !v.motoristaColaborador && !!v.motoristaExterno,
       empresaId: v.empresaId,
       ufEmplacamento: v.ufEmplacamento,
       propriedade: v.propriedade,
@@ -188,7 +199,7 @@ export default async function VeiculosPage({
       // aderido exigiria redigitar uma data que ninguém tem à mão.
       dataAdesaoSneInput: v.dataAdesaoSne ? v.dataAdesaoSne.toISOString().slice(0, 10) : "",
       empresaNome: nomeDaEmpresa.get(v.empresaId) ?? "—",
-      condutorAtual: v.alocacoes[0]?.condutor.colaborador.nome ?? null,
+      condutorAtual: v.alocacoes[0] ? nomeDoCondutor(v.alocacoes[0].condutor) : null,
       vencimentoMaisProximo: proximo,
       financeiro: (() => {
         // Derivado no servidor (spec §4) — a view não refaz o semáforo.
@@ -243,7 +254,8 @@ export default async function VeiculosPage({
       <VeiculosView
         empresaId={empresaId}
         veiculos={naTela}
-        condutores={condutores.map((c) => ({ id: c.id, nome: c.colaborador.nome }))}
+        condutores={condutores.map((c) => ({ id: c.id, nome: rotuloDoCondutor(c) }))}
+        externos={condutores.filter(ehExterno).map((c) => ({ id: c.id, nome: nomeDoCondutor(c) }))}
         empresas={empresas}
         colaboradores={colaboradores}
         empresasParam={empresasParam}

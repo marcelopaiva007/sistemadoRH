@@ -164,9 +164,9 @@ export async function lacunasDaBase(empresaIds: string[]): Promise<{
       }),
       // Mesma regra de lib/ferias-passivo.ts::semHistoricoDeFerias, em contagem:
       // 1+ ano de casa (então já existe período aquisitivo fechado) e NENHUMA
-      // solicitação de férias registrada, aprovada ou não.
+      // solicitação de férias registrada, aprovada ou não — nem conferida pelo RH.
       prisma.colaborador.count({
-        where: { ...base, dataAdmissao: { not: null, lt: umAnoAtras }, ferias: { none: {} } },
+        where: { ...base, dataAdmissao: { not: null, lt: umAnoAtras }, ferias: { none: {} }, feriasConferidasEm: null },
       }),
     ]);
 

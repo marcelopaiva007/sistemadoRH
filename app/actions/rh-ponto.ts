@@ -7,11 +7,13 @@ import { revalidatePath } from "next/cache";
 import { requireEmpresaAccess } from "@/lib/rh-auth-guard";
 import { registrarAuditoria } from "@/lib/audit";
 import { descartarAnexoPonto, guardarAnexoPonto } from "@/lib/ponto-anexo";
+import { DIA_INTEIRO, lerDuracao, rotuloDuracao } from "@/lib/abono-periodo";
+import { avisarDecisao } from "@/lib/avisos-decisao";
 import type { ActionResult } from "@/lib/constants";
 import { formatarData } from "@/lib/datas";
 import { gerarConteudoAFD, gerarConteudoAEJ } from "@/lib/ponto-afdaej";
 import { marcacoesDaJornada } from "@/lib/ponto-jornada";
-import { TIPOS_TRATAMENTO_VALIDOS, TIPOS_MARCACAO_VALIDOS, tipoMarcacaoLabel } from "@/lib/constants-ponto";
+import { TIPOS_TRATAMENTO_VALIDOS, TIPOS_MARCACAO_VALIDOS, tipoMarcacaoLabel, tipoTratamentoLabel } from "@/lib/constants-ponto";
 // Hash PRÓPRIO da marcação tratada (cadeia "TRATADA|..."), não o da batida: a
 // marcação incluída por decisão do RH nunca se confunde com uma coleta do REP-P.
 import { gerarHashMarcacaoTratadaSHA256 } from "@/lib/ponto-seguranca";
@@ -414,7 +416,16 @@ export type CriarTratamentoInput = {
    */
   tipoMarcacao?: string;
   horaSolicitada?: string;
+  /**
+   * Só em ABONO_ATESTADO e JUSTIFICATIVA (v1.233.0): dia inteiro, meio período
+   * ou horário. Ignorado nos outros tipos.
+   */
+  periodo?: string;
+  horaInicio?: string;
+  horaFim?: string;
 };
+
+const TIPOS_COM_DURACAO = new Set(["ABONO_ATESTADO", "JUSTIFICATIVA"]);
 
 /**
  * Abre um tratamento de ponto (PTRP) — sempre PENDENTE, nunca já aprovado.
@@ -476,6 +487,12 @@ export async function registrarTratamentoPonto(
     horaSolicitada = hora;
   }
 
+  const temDuracao = TIPOS_COM_DURACAO.has(input.tipo);
+  const lida = lerDuracao(temDuracao ? input : {}, true);
+  if (!lida.ok) return { erro: lida.error };
+  // "INTEIRO" por extenso: nulo aqui é pedido antigo, que não dizia quanto do dia.
+  const duracao = temDuracao && !lida.duracao.periodo ? { ...DIA_INTEIRO, periodo: "INTEIRO" } : lida.duracao;
+
   // O colaborador tem que ser DESTA empresa: o id vem do cliente, e sem esta
   // conferência um id de outra empresa abriria tratamento no ponto alheio.
   const colaborador = await prisma.colaborador.findFirst({
@@ -516,6 +533,7 @@ export async function registrarTratamentoPonto(
       tipo: input.tipo,
       tipoMarcacao,
       horaSolicitada,
+      ...duracao,
       motivo: input.motivo.trim(),
       status: "PENDENTE",
       arquivoId: arquivo?.id ?? null,
@@ -537,12 +555,14 @@ export async function registrarTratamentoPonto(
     resumo:
       `Tratamento de ponto (${input.tipo}) aberto para ${colaborador.nome} em ${formatarData(input.dataFato)}` +
       (tipoMarcacao && horaSolicitada ? `: ${tipoMarcacaoLabel(tipoMarcacao)} às ${horaSolicitada}` : "") +
+      (temDuracao ? `, ${rotuloDuracao(duracao)}` : "") +
       (arquivo ? `, com anexo "${arquivo.nome}".` : "."),
     detalhes: {
       tipo: input.tipo,
       status: "PENDENTE",
       tipoMarcacao,
       horaSolicitada,
+      ...(temDuracao ? { duracao: rotuloDuracao(duracao) } : {}),
       anexo: arquivo ? { arquivoId: arquivo.id, nome: arquivo.nome, tamanhoBytes: arquivo.tamanhoBytes } : null,
     },
   });
@@ -564,6 +584,8 @@ export async function decidirTratamentoPonto(input: {
   tratamentoId: string;
   decisao: "APROVADO" | "REJEITADO";
   motivoDecisao?: string;
+  /** "Não avisar o colaborador" desta decisão. */
+  naoAvisar?: boolean;
 }): Promise<ActionResult> {
   const usuario = await requireEmpresaAccess(input.empresaId);
 
@@ -580,6 +602,9 @@ export async function decidirTratamentoPonto(input: {
       tipo: true,
       tipoMarcacao: true,
       horaSolicitada: true,
+      periodo: true,
+      horaInicio: true,
+      horaFim: true,
       dataFato: true,
       colaboradorId: true,
       empresaId: true,
@@ -712,11 +737,24 @@ export async function decidirTratamentoPonto(input: {
     entidadeId: atual.id,
     resumo:
       `Tratamento de ponto de ${atual.colaborador.nome} ${input.decisao === "APROVADO" ? "aprovado" : "rejeitado"} por ${usuario?.name ?? "RH"}` +
-      (marcacao ? ` — ${tipoMarcacaoLabel(marcacao.tipo)} de ${formatarData(atual.dataFato)} às ${atual.horaSolicitada} incluída na jornada.` : "."),
+      (marcacao
+        ? ` — ${tipoMarcacaoLabel(marcacao.tipo)} de ${formatarData(atual.dataFato)} às ${atual.horaSolicitada} incluída na jornada.`
+        : atual.periodo
+          ? ` — ${tipoTratamentoLabel(atual.tipo)} em ${formatarData(atual.dataFato)}, ${rotuloDuracao(atual)}.`
+          : "."),
     detalhes: {
       decisao: input.decisao,
       ...(marcacao ? { marcacaoTratada: { tipo: marcacao.tipo, dataHora: marcacao.dataHora.toISOString(), hashSHA256: marcacao.hash } } : {}),
     },
+  });
+
+  await avisarDecisao({
+    tipo: "ponto",
+    colaboradorId: atual.colaboradorId,
+    naoAvisar: input.naoAvisar,
+    texto:
+      `O ajuste de ponto do dia ${formatarData(atual.dataFato)} (${tipoTratamentoLabel(atual.tipo)}) foi ` +
+      (input.decisao === "APROVADO" ? "aprovado." : `rejeitado.\n\nMotivo: ${input.motivoDecisao!.trim()}`),
   });
 
   revalidatePath(`/rh/${input.empresaId}/ponto`, "layout");

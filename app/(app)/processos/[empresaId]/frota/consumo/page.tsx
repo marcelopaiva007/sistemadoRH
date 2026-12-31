@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { nomeDoCondutor, SELECT_NOME_CONDUTOR } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import { requireFrotaEmpresa } from "@/lib/processos-auth-guard";
 import { escopoDeEmpresas } from "@/lib/rh-auth-guard";
@@ -41,7 +42,7 @@ export default async function ConsumoPage({
         valorTotal: true,
         hodometro: true,
         veiculo: { select: { placa: true } },
-        condutor: { select: { colaborador: { select: { nome: true } } } },
+        condutor: { select: SELECT_NOME_CONDUTOR },
       },
     }),
     prisma.veiculo.findMany({
@@ -55,7 +56,7 @@ export default async function ConsumoPage({
         alocacoes: {
           where: { dataFim: null },
           take: 1,
-          select: { condutor: { select: { colaborador: { select: { nome: true } } } } },
+          select: { condutor: { select: SELECT_NOME_CONDUTOR } },
         },
       },
     }),
@@ -87,7 +88,7 @@ export default async function ConsumoPage({
     quantidade: c.quantidade,
     valorTotal: c.valorTotal,
     hodometro: c.hodometro,
-    condutorNome: c.condutor?.colaborador.nome ?? null,
+    condutorNome: c.condutor ? nomeDoCondutor(c.condutor) : null,
     rendimento: rendimento.get(c.id) ?? null,
   }));
 
@@ -96,7 +97,7 @@ export default async function ConsumoPage({
     placa: v.placa,
     modelo: v.modelo,
     motorizacao: v.motorizacao,
-    condutorAtual: v.alocacoes[0]?.condutor.colaborador.nome ?? null,
+    condutorAtual: v.alocacoes[0] ? nomeDoCondutor(v.alocacoes[0].condutor) : null,
   }));
 
   return (

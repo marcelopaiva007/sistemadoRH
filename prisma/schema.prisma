@@ -478,6 +478,16 @@ model Colaborador {
   avisosSobreMim      AvisoGestor[] @relation("AvisosSobreMim")
   // Veículos da frota em que esta pessoa é o motorista vinculado.
   veiculosQueDirige   Veiculo[]     @relation("MotoristaDoVeiculo")
+  mensagensTelegram   MensagemTelegram[]
+  analisesFerias      AnaliseFerias[]
+  cienciasFerias      CienciaFerias[]
+
+  // "Histórico conferido" (v1.233.0): o RH confirmou o saldo de férias de quem
+  // veio da importação — inclusive com saldo cheio, quando não há nenhuma férias
+  // a lançar. Tira a pessoa do aviso "Sem histórico".
+  feriasConferidasEm      DateTime?
+  feriasConferidasPorNome String?
+  feriasSaldoConferido    Int?
   // O login desta pessoa no sistema, quando existe — ver User.colaboradorId.
   // A maioria das fichas não tem: colaborador de chão de fábrica entra pelo
   // portal, pelo Telegram, sem usuário e sem senha.
@@ -1135,6 +1145,13 @@ model Ausencia {
   dataInicio           DateTime
   dataFim              DateTime
   dias                 Int
+  // Abono parcial (v1.233.0): nulo = dia(s) inteiro(s); "MANHA" | "TARDE" |
+  // "HORARIO" (com horaInicio/horaFim, "HH:mm") — ver lib/abono-periodo.ts.
+  periodo              String?
+  horaInicio           String?
+  horaFim              String?
+  // Ausência parcial grava `dias` = 0: não é falta de dia na folha, nas férias
+  // (art. 130) nem no absenteísmo.
   // Abonada = não conta como falta no absenteísmo (atestado aceito, licença).
   abonada              Boolean     @default(false)
   cid                  String?
@@ -1750,6 +1767,10 @@ model CicloAvaliacao {
   nome          String
   // "90" | "180" | "360" — ver nota acima.
   tipo          String
+  // O que está sendo avaliado, como sai no convite ("2º semestre de 2026"). Não
+  // é a janela de respostas (dataInicio/dataFim): em janeiro avalia-se o
+  // semestre anterior. Nulo só em ciclo antigo — o convite exige (v1.233.0).
+  periodoAvaliado String?
   dataInicio    DateTime
   dataFim       DateTime
   encerrado     Boolean   @default(false)
@@ -2655,6 +2676,85 @@ model ConfiguracaoCanalLembrete {
   @@schema("rh")
 }
 
+// Preferências de aviso que não são horário (v1.233.0): quais decisões avisam o
+// colaborador, dias das faixas de férias, avisos de férias ao RH. Global, como
+// os horários acima. Sem linha = padrão de lib/configuracao-avisos.ts.
+model ConfiguracaoAviso {
+  chave         String   @id
+  valor         String
+  atualizadoEm  DateTime @default(now()) @updatedAt
+  atualizadoPor String?
+
+  @@schema("rh")
+}
+
+// O que o bot do Telegram mandou a cada colaborador (v1.233.0), para o RH saber
+// o que a pessoa recebeu. Link de acesso é mascarado antes de gravar e mensagem
+// de demanda entra sem o conteúdo — ver lib/telegram.ts.
+model MensagemTelegram {
+  id            String      @id @default(cuid())
+  empresaId     String
+  colaboradorId String
+  colaborador   Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  texto         String
+  entregue      Boolean
+  erro          String?
+  enviadaEm     DateTime    @default(now())
+
+  @@index([colaboradorId, enviadaEm])
+  @@schema("rh")
+}
+
+// Férias "Em análise" (v1.233.0): o período depende de definição externa
+// (jurídico, contabilidade) e sai das pendências até a data de revisão. Não
+// mexe em saldo nem em prazo. Uma aberta por período — índice parcial na
+// migration. O período é identificado pela data de início, como em
+// SolicitacaoFerias.
+model AnaliseFerias {
+  id                      String      @id @default(cuid())
+  empresaId               String
+  colaboradorId           String
+  colaborador             Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  periodoAquisitivoInicio DateTime
+  // Só para o RH: não vai para portal, gestor nem Telegram.
+  motivo                  String
+  revisarEm               DateTime
+  criadaPorId             String?
+  criadaPorNome           String?
+  criadaEm                DateTime    @default(now())
+  atualizadaEm            DateTime    @default(now()) @updatedAt
+  encerradaEm             DateTime?
+  encerradaPorNome        String?
+
+  @@index([colaboradorId, encerradaEm])
+  @@index([empresaId, encerradaEm])
+  @@schema("rh")
+}
+
+// "Ciente" do Quadro de avisos de férias: tira o período do cartão do Dashboard
+// até ele entrar numa faixa de pendência.
+model CienciaFerias {
+  id                      String      @id @default(cuid())
+  empresaId               String
+  colaboradorId           String
+  colaborador             Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  periodoAquisitivoInicio DateTime
+  marcadaPorNome          String?
+  marcadaEm               DateTime    @default(now())
+
+  @@unique([colaboradorId, periodoAquisitivoInicio])
+  @@index([empresaId])
+  @@schema("rh")
+}
+
+// Aviso de férias ao RH que já saiu — a chave evita repetir.
+model AvisoFeriasEnviado {
+  chave     String   @id
+  enviadoEm DateTime @default(now())
+
+  @@schema("rh")
+}
+
 model ConfiguracaoLembrete {
   id            String   @id @default(cuid())
   chave         String
@@ -2855,6 +2955,11 @@ model TratamentoPonto {
   // porque é um horário declarado pela pessoa, não um instante medido.
   tipoMarcacao    String? // "ENTRADA_1" | "SAIDA_1" | "ENTRADA_2" | "SAIDA_2"
   horaSolicitada  String? // "HH:mm"
+  // Só em abono e justificativa: a parte do dia coberta. Nulo = registro
+  // anterior à v1.233.0, que não dizia (lib/abono-periodo.ts).
+  periodo         String? // "INTEIRO" | "MANHA" | "TARDE" | "HORARIO"
+  horaInicio      String? // "HH:mm"
+  horaFim         String? // "HH:mm"
   arquivoId       String?          @unique
   arquivo         Arquivo?         @relation(fields: [arquivoId], references: [id], onDelete: SetNull)
   status          String           @default("PENDENTE") // "PENDENTE" | "APROVADO" | "REJEITADO"
@@ -3208,6 +3313,9 @@ model Veiculo {
   // colaborador sair não apaga o veículo, só o deixa sem motorista definido.
   motoristaColaboradorId String?
   motoristaColaborador   Colaborador? @relation("MotoristaDoVeiculo", fields: [motoristaColaboradorId], references: [id], onDelete: SetNull)
+  // Motorista que não é colaborador (v1.233.0). Um OU outro, nunca os dois.
+  motoristaExternoId     String?
+  motoristaExterno       Condutor?    @relation("MotoristaExternoDoVeiculo", fields: [motoristaExternoId], references: [id], onDelete: SetNull)
 
   // PROPRIO | ALUGADO | COMODATO | LEASING
   propriedade String @default("PROPRIO")
@@ -3285,9 +3393,20 @@ model Veiculo {
 /// há seis meses e ninguém tirou a chave dele.
 model Condutor {
   id            String      @id @default(cuid())
-  colaboradorId String      @unique
-  colaborador   Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  // Nulo = motorista EXTERNO (v1.233.0): dirige sem ser colaborador. O nome
+  // então vem de `nomeExterno` — ver lib/processos/condutor.ts. O CHECK da
+  // migration garante que um dos dois existe.
+  colaboradorId String?      @unique
+  colaborador   Colaborador? @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
   empresaId     String
+
+  nomeExterno     String?
+  cpfExterno      String? // só dígitos
+  telefoneExterno String?
+  empresaExterna  String?
+  // Só para o externo sair das listas sem perder o histórico; quem tem ficha
+  // segue o `ativo` do colaborador.
+  ativo           Boolean @default(true)
 
   cnhNumero    String?
   cnhCategoria String?
@@ -3328,6 +3447,7 @@ model Condutor {
   alocacoes          AlocacaoVeiculo[]
   infracoesIndicadas Infracao[]
   consumos           ConsumoVeiculo[]
+  veiculosQueDirige  Veiculo[]        @relation("MotoristaExternoDoVeiculo")
 
   @@index([empresaId, statusHabilitacao])
   @@index([empresaId, cnhValidade])

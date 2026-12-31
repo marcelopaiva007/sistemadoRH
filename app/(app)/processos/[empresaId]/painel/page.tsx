@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Car, FileWarning, IdCard, Wrench } from "lucide-react";
+import { WHERE_CONDUTOR_ATIVO } from "@/lib/processos/condutor";
 import { prisma } from "@/lib/prisma";
 import { requireFrotaEmpresa } from "@/lib/processos-auth-guard";
 import { escopoDeEmpresas } from "@/lib/rh-auth-guard";
@@ -66,7 +67,7 @@ export default async function PainelProcessosPage({
     prisma.condutor.count({
       where: {
         empresaId: { in: escopo },
-        colaborador: { ativo: true },
+        ...WHERE_CONDUTOR_ATIVO,
         cnhValidade: { not: null, lte: em60dias },
       },
     }),

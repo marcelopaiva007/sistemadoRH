@@ -19,7 +19,7 @@ export type Situacao =
 
 export const SITUACAO_LABEL: Record<Situacao, string> = {
   NAO_ENVIADO: "Não enviado",
-  SEM_CANAL: "Sem como avisar",
+  SEM_CANAL: "E-mail não saiu",
   ENVIADO: "Avisado — não abriu",
   CIENTE: "Ciente no Telegram",
   ABERTO: "Abriu — falta assinar",

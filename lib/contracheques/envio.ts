@@ -4,6 +4,10 @@
 // 1. O e-mail leva um link único (/assinar/[token]) para a página guiada de assinatura.
 // 2. O Telegram notifica que o contracheque chegou no e-mail e traz o botão "Estou ciente".
 // 3. Quem não tem Telegram recebe só o e-mail do link.
+// 4. O Telegram só sai DEPOIS que o e-mail saiu (O.S. 31/12/2026, v1.233.0): em
+//    08/12 ele avisou "foi enviado para o seu e-mail" a gente cujo e-mail tinha
+//    ficado na fila do teto. Na fila, os dois saem juntos quando ela libera
+//    (fila-email.ts). Sem e-mail cadastrado, não sai nada.
 //
 // Regra (OS 11/11/2026, item 12, atualizada em 19/11): Telegram que FALHA
 // (bot bloqueado, chat inexistente) NUNCA vira e-mail. Não existe "aviso por
@@ -123,6 +127,46 @@ export function paraAvisoDeContracheque<
   return colaborador.ativo ? colaborador : { ...colaborador, telegramChatId: null };
 }
 
+/** O que a tela diz de quem não tem e-mail — e o que o envio grava. */
+export const AVISO_SEM_EMAIL = "Sem e-mail — cadastrar antes de enviar";
+
+/**
+ * O e-mail com o link já saiu? Só então faz sentido avisar ou cobrar no
+ * Telegram, que manda a pessoa abrir o e-mail. `canal` TELEGRAM é de antes da
+ * v1.233.0: avisado no bot, e-mail não entregue.
+ */
+export function emailJaSaiu(r: { canal: string | null; emailNaFilaDesde: Date | null }): boolean {
+  return !r.emailNaFilaDesde && (r.canal === "EMAIL" || r.canal === "AMBOS");
+}
+
+/** O mesmo que `emailJaSaiu`, para consulta. */
+export const WHERE_EMAIL_JA_SAIU = { canal: { in: ["EMAIL", "AMBOS"] }, emailNaFilaDesde: null };
+
+/** Aviso com o botão "Estou ciente". Chamar só depois do e-mail ter saído. */
+export async function avisarNoTelegram(r: {
+  reciboId: string;
+  chatId: string;
+  nome: string;
+  email: string;
+  ref: string;
+  marca: string;
+}): Promise<{ ok: boolean; erro: string | null }> {
+  const tg = montarAvisoTelegram(
+    primeiroNome(r.nome),
+    r.ref,
+    r.marca,
+    mascararEmail(r.email),
+    calcularPrazoFormatado(),
+    r.reciboId,
+  );
+  const enviado = await sendTelegramMessage(r.chatId, tg.text, tg.replyMarkup);
+  return enviado.ok ? { ok: true, erro: null } : { ok: false, erro: `Telegram: ${enviado.error}` };
+}
+
+/** Telegram recusado depois de o e-mail ter saído: o que fica na linha. */
+export const erroSoTelegram = (erro: string) =>
+  `Telegram não entregou — só o e-mail do link foi enviado; cobrar novo vínculo com o bot (${erro})`;
+
 export function obterUrlBase(): string {
   const url = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL;
   if (!url) return "https://rh.assinelm.com.br";
@@ -138,7 +182,7 @@ export async function avisarColaborador(
   tokenAssinatura: string,
   opts?: { ehReenvio?: boolean; empresaId?: string | null; marcaNome?: string | null }
 ): Promise<{
-  canal: "AMBOS" | "EMAIL" | "TELEGRAM" | null;
+  canal: "AMBOS" | "EMAIL" | null;
   erro: string | null;
   /**
    * O e-mail foi recusado pelo TETO DIÁRIO (motivo "COTA") e deve entrar na
@@ -153,67 +197,45 @@ export async function avisarColaborador(
   const empresaId = opts?.empresaId ?? r.empresaId ?? r.colaborador.empresa.id ?? null;
   const baseUrl = obterUrlBase();
   const linkAssinatura = `${baseUrl}/assinar/${tokenAssinatura}`;
-  const prazoTexto = calcularPrazoFormatado();
 
-  if (!r.colaborador.telegramChatId && !r.colaborador.email) {
-    return { canal: null, erro: "A pessoa não tem Telegram vinculado nem e-mail cadastrado.", emailNaFila: false };
-  }
-
-  let emailOk = false;
-  let telegramOk = false;
-  let erroEmail: string | null = null;
-  let erroTelegram: string | null = null;
-  let emailNaFila = false;
+  if (!r.colaborador.email) return { canal: null, erro: AVISO_SEM_EMAIL, emailNaFila: false };
 
   // 1. E-mail obrigatório com link único
-  if (r.colaborador.email) {
-    const template = montarCorpoEmailContracheque(nome, ref, marca, linkAssinatura);
-    const enviado = await sendEmail({
-      to: r.colaborador.email,
-      subject: template.subject,
-      html: template.html,
-      text: template.text,
-      fromName: `RH ${marca}`,
-      origem: opts?.ehReenvio ? "CONTRACHEQUE_REENVIO" : "CONTRACHEQUE",
-      empresaId,
-      marcaNome: marca,
-    });
-    if (enviado.ok) emailOk = true;
-    else if (enviado.motivo === "COTA") {
-      emailNaFila = true;
-      erroEmail = `E-mail na fila do teto diário — sai sozinho no próximo dia com saldo`;
-    } else erroEmail = `E-mail: ${enviado.error}`;
-  } else {
-    erroEmail = "Sem e-mail cadastrado";
+  const template = montarCorpoEmailContracheque(nome, ref, marca, linkAssinatura);
+  const email = await sendEmail({
+    to: r.colaborador.email,
+    subject: template.subject,
+    html: template.html,
+    text: template.text,
+    fromName: `RH ${marca}`,
+    origem: opts?.ehReenvio ? "CONTRACHEQUE_REENVIO" : "CONTRACHEQUE",
+    empresaId,
+    marcaNome: marca,
+  });
+  if (!email.ok) {
+    // E-mail que não saiu não gera aviso no Telegram: ele diria que saiu.
+    return email.motivo === "COTA"
+      ? {
+          canal: null,
+          erro: "E-mail na fila do teto diário — sai sozinho no próximo dia com saldo, e o Telegram junto",
+          emailNaFila: true,
+        }
+      : { canal: null, erro: `E-mail: ${email.error}`, emailNaFila: false };
   }
 
   // 2. Telegram com botão "Estou ciente" (se vinculado)
-  if (r.colaborador.telegramChatId) {
-    const emailMasc = mascararEmail(r.colaborador.email);
-    const tg = montarAvisoTelegram(nome, ref, marca, emailMasc, prazoTexto, r.id);
-    const enviado = await sendTelegramMessage(r.colaborador.telegramChatId, tg.text, tg.replyMarkup);
-    if (enviado.ok) telegramOk = true;
-    else erroTelegram = `Telegram: ${enviado.error}`;
-  }
-
-  if (emailOk && telegramOk) return { canal: "AMBOS", erro: null, emailNaFila };
-  // O texto antigo ("Aviso enviado por e-mail (Telegram: …)") dava a entender
-  // que um segundo e-mail de aviso tinha saído. Não saiu: foi só o do link.
-  if (emailOk)
-    return {
-      canal: "EMAIL",
-      erro: erroTelegram
-        ? `Telegram não entregou — só o e-mail do link foi enviado; cobrar novo vínculo com o bot (${erroTelegram})`
-        : null,
-      emailNaFila,
-    };
-  if (telegramOk) return { canal: "TELEGRAM", erro: erroEmail ? `Avisado pelo Telegram (${erroEmail})` : null, emailNaFila };
-
-  return {
-    canal: null,
-    erro: [erroEmail, erroTelegram].filter(Boolean).join(" · ") || "Colaborador sem canal de contato.",
-    emailNaFila,
-  };
+  if (!r.colaborador.telegramChatId) return { canal: "EMAIL", erro: null, emailNaFila: false };
+  const telegram = await avisarNoTelegram({
+    reciboId: r.id,
+    chatId: r.colaborador.telegramChatId,
+    nome: r.colaborador.nome,
+    email: r.colaborador.email,
+    ref,
+    marca,
+  });
+  return telegram.ok
+    ? { canal: "AMBOS", erro: null, emailNaFila: false }
+    : { canal: "EMAIL", erro: erroSoTelegram(telegram.erro ?? ""), emailNaFila: false };
 }
 
 /**
@@ -316,6 +338,19 @@ export async function enviarContracheques(
 
       if (recibo.confirmadoEm) {
         jaConfirmados++;
+        continue;
+      }
+
+      // Sem e-mail não há o que tentar: `enviadoEm` fica vazio de propósito — a
+      // linha segue em "não enviados" e entra no próximo envio geral assim que
+      // o e-mail for cadastrado.
+      if (!recibo.colaborador.email) {
+        await prisma.reciboContracheque.update({
+          where: { id: recibo.id },
+          data: { canal: null, envioErro: AVISO_SEM_EMAIL, enviadoEm: null },
+        });
+        semCanal++;
+        (porEmpresa[d.empresaId] ??= { avisados: 0, semCanal: 0 }).semCanal++;
         continue;
       }
 

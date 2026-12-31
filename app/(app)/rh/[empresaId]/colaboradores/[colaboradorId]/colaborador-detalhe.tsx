@@ -32,7 +32,11 @@ import { FichaBlocos } from "./ficha-blocos";
 import { DependentesCard } from "./dependentes-card";
 import { DocumentosCard } from "./documentos-card";
 import { FeriasCard } from "./ferias-card";
+import type { AnaliseAberta } from "./analise-ferias";
+import { type SituacaoDoPeriodo } from "@/lib/ferias-faixas";
 import { AusenciasCard } from "./ausencias-card";
+import { MensagensTelegramCard, type MensagemDoBot } from "./mensagens-telegram-card";
+import type { AvisosDeDecisao } from "@/lib/configuracao-avisos";
 import { SegurancaCard } from "./seguranca-card";
 import { MovimentacoesCard } from "./movimentacoes-card";
 import { BeneficiosCard } from "./beneficios-card";
@@ -47,6 +51,9 @@ import { IntegracaoCard } from "./integracao-card";
 import { DisciplinarCard } from "./disciplinar-card";
 
 type Colaborador = Parameters<typeof FichaBlocos>[0]["colaborador"] & {
+  feriasConferidasEm: Date | null;
+  feriasConferidasPorNome: string | null;
+  feriasSaldoConferido: number | null;
   ativo: boolean;
   telegramChatId: string | null;
   checklistDispensado: boolean;
@@ -69,6 +76,10 @@ export function ColaboradorDetalhe({
   ferias,
   ausencias,
   resumoFerias,
+  avisos,
+  situacoesFerias,
+  analisesFerias,
+  mensagensTelegram,
   conformidade,
   certificados,
   exames,
@@ -113,6 +124,11 @@ export function ColaboradorDetalhe({
   ferias: Parameters<typeof FeriasCard>[0]["solicitacoes"];
   ausencias: Parameters<typeof AusenciasCard>[0]["ausencias"];
   resumoFerias: ResumoFerias | null;
+  /** Decisões que avisam o colaborador (Configuração → Lembretes). */
+  avisos: AvisosDeDecisao;
+  situacoesFerias: SituacaoDoPeriodo[];
+  analisesFerias: AnaliseAberta[];
+  mensagensTelegram: MensagemDoBot[];
   conformidade: ConformidadeColaborador;
   certificados: Parameters<typeof SegurancaCard>[0]["certificados"];
   exames: Parameters<typeof SegurancaCard>[0]["exames"];
@@ -191,7 +207,7 @@ export function ColaboradorDetalhe({
               <Badge variant="secondary">{tipoContratoLabel(colaborador.tipoContrato)}</Badge>
             )}
             {colaborador.telegramChatId && <Badge variant="secondary">Telegram vinculado</Badge>}
-            {resumoFerias?.temVencido && <Badge variant="destructive">Férias vencidas</Badge>}
+            {resumoFerias?.temVencido && <Badge variant="destructive">Férias em dobra</Badge>}
             {!resumoFerias?.temVencido && resumoFerias?.temVencendo && (
               <Badge variant="outline">Férias vencendo</Badge>
             )}
@@ -339,12 +355,13 @@ export function ColaboradorDetalhe({
                 { value: "ficha", label: "Ficha" },
                 { value: "dependentes", label: "Dependentes", contagem: dependentes.length },
                 { value: "dossie", label: "Dossiê", contagem: documentos.length },
+                { value: "mensagens", label: "Mensagens do Telegram" },
               ],
             },
             {
               titulo: "Tempo",
               itens: [
-                { value: "ferias", label: "Férias", alerta: !!resumoFerias?.temVencido },
+                { value: "ferias", label: "Férias", alerta: situacoesFerias.some((x) => x.faixa === "EM_DOBRA" || x.faixa === "URGENTE") },
                 { value: "ausencias", label: "Ausências", contagem: ausencias.length },
               ],
             },
@@ -404,11 +421,28 @@ export function ColaboradorDetalhe({
             empresaId={empresaId}
             colaboradorId={colaborador.id}
             solicitacoes={ferias}
+            podeAvisar={avisos.ferias}
+            situacoes={situacoesFerias}
+            analises={analisesFerias}
+            conferido={
+              colaborador.feriasConferidasEm
+                ? {
+                    em: colaborador.feriasConferidasEm,
+                    por: colaborador.feriasConferidasPorNome,
+                    saldo: colaborador.feriasSaldoConferido,
+                  }
+                : null
+            }
             resumo={resumoFerias}
           />
         </TabsContent>
         <TabsContent value="ausencias">
-          <AusenciasCard empresaId={empresaId} colaboradorId={colaborador.id} ausencias={ausencias} />
+          <AusenciasCard
+            empresaId={empresaId}
+            colaboradorId={colaborador.id}
+            ausencias={ausencias}
+            podeAvisar={avisos.ausencias}
+          />
         </TabsContent>
         <TabsContent value="seguranca">
           <SegurancaCard
@@ -502,6 +536,9 @@ export function ColaboradorDetalhe({
             colaboradorId={colaborador.id}
             ocorrencias={ocorrenciasDisciplinares}
           />
+        </TabsContent>
+        <TabsContent value="mensagens">
+          <MensagensTelegramCard mensagens={mensagensTelegram} />
         </TabsContent>
         {colaborador.ativo && (
           <TabsContent value="integracao">

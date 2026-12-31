@@ -73,6 +73,8 @@ export type ColaboradorParaPassivo = {
    * Opcional — sem elas o direito é 30 cheio, como antes.
    */
   ausencias?: readonly AusenciaParaFerias[];
+  /** "Histórico conferido" pelo RH — sai de "sem histórico" mesmo sem lançamento. */
+  feriasConferidasEm?: Date | null;
 };
 
 // ---------------------------------------------------------------
@@ -227,8 +229,14 @@ export function valorDeDias(dias: number, salarioBase: number | null): number | 
 export function semHistoricoDeFerias(
   solicitacoes: readonly SolicitacaoParaCalculo[],
   periodos: readonly PeriodoAquisitivo[],
+  /**
+   * O RH já conferiu o histórico (v1.233.0). Com saldo cheio não há férias a
+   * lançar, então a conferência não deixava rastro e a pessoa ficava aqui para
+   * sempre.
+   */
+  conferidoEm: Date | null | undefined = null,
 ): boolean {
-  return solicitacoes.length === 0 && periodos.some((p) => p.status !== "EM_CURSO");
+  return !conferidoEm && solicitacoes.length === 0 && periodos.some((p) => p.status !== "EM_CURSO");
 }
 
 /** Acumulador interno: dias e reais crescem juntos, mas por caminhos diferentes. */
@@ -319,7 +327,7 @@ export function calcularPassivoFerias(
 
     const resumo = calcularFerias(c.dataAdmissao, c.solicitacoes, referencia, c.ausencias);
     const saldo = resumo.saldoDisponivel;
-    const indeterminado = semHistoricoDeFerias(c.solicitacoes, resumo.periodos);
+    const indeterminado = semHistoricoDeFerias(c.solicitacoes, resumo.periodos, c.feriasConferidasEm);
 
     diasTotais += saldo;
     linha.dias += saldo;
